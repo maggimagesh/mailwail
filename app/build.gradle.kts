@@ -1,0 +1,112 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Release signing comes from CI secrets. Without them the release build is
+// signed with the debug key, which is fine for local testing only.
+val keystoreFile = System.getenv("MAILWAIL_KEYSTORE_FILE")
+
+android {
+    namespace = "app.mailwail"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "app.mailwail"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        if (keystoreFile != null) {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("MAILWAIL_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MAILWAIL_KEY_ALIAS")
+                keyPassword = System.getenv("MAILWAIL_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = false
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/*.version", "META-INF/**/LICENSE*", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
+    }
+
+    // Keep Google's dependency metadata block out of the APK: it is only read by Play.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        checkDependencies = true
+        htmlReport = true
+        xmlReport = true
+        sarifReport = true
+        // Security checks are errors, never warnings.
+        error += setOf(
+            "AllowBackup", "ExportedContentProvider", "ExportedReceiver", "ExportedService",
+            "ExportedPreferenceActivity", "HardcodedDebugMode", "SetJavaScriptEnabled", "AddJavascriptInterface",
+            "TrustAllX509TrustManager", "BadHostnameVerifier", "SSLCertificateSocketFactoryGetInsecure",
+            "WorldReadableFiles", "WorldWriteableFiles", "GetInstance", "SecureRandom", "PackageManagerGetSignatures",
+            "UnsafeImplicitIntentLaunch", "UnspecifiedImmutableFlag", "MutableImplicitPendingIntent",
+            "UnsafeIntentLaunch", "UnspecifiedRegisterReceiverFlag", "UseCheckPermission", "UnprotectedSMSBroadcastReceiver",
+            "InsecureBaseConfiguration", "UnsafeDynamicallyLoadedCode",
+            "SQLiteString", "CommitPrefEdits", "WrongConstant", "InlinedApi", "NewApi", "MissingPermission",
+            "ForegroundServiceType",
+        )
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ObsoleteSdkInt")
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = false
+    }
+}
+
+dependencies {
+    implementation("app.mailwail:core:1.0")
+
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.0.21")
+}

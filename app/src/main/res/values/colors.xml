@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mw_sky">#FF00B5EF</color>
+    <color name="mw_navy">#FF00233A</color>
+    <color name="mw_yellow">#FFFFC93C</color>
+    <color name="mw_background">#FFF7FBFF</color>
+    <color name="mw_white">#FFFFFFFF</color>
+</resources>

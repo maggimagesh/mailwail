@@ -1,0 +1,141 @@
+name: Build, test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MAILWAIL_KEYSTORE_PASSWORD: ${{ secrets.MAILWAIL_KEYSTORE_PASSWORD }}
+      MAILWAIL_KEY_ALIAS: ${{ secrets.MAILWAIL_KEY_ALIAS }}
+      MAILWAIL_KEY_PASSWORD: ${{ secrets.MAILWAIL_KEY_PASSWORD }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: gradle/actions/wrapper-validation@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Source security scan
+        run: python3 tools/security/scan_sources.py .
+
+      - name: Core logic tests
+        run: ./gradlew -p core test --no-daemon
+
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.MAILWAIL_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "MAILWAIL_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing secret: the APK will use the debug key."
+          fi
+
+      - name: App unit tests (Robolectric)
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Android lint (security checks are errors)
+        run: ./gradlew :app:lintRelease --no-daemon
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: APK security check
+        run: python3 tools/security/check_apk.py app/build/outputs/apk/release/app-release.apk
+
+      - name: Dependency vulnerability check (osv.dev)
+        run: |
+          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath --no-daemon > deps.txt
+          python3 tools/security/osv_check.py deps.txt
+
+      - name: Name the APK
+        id: version
+        run: |
+          V="1.0.${GITHUB_RUN_NUMBER}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/MailWail-$V.apk"
+          (cd dist && sha256sum "MailWail-$V.apk" > "MailWail-$V.apk.sha256")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MailWail-apk
+          path: dist/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-and-lint-reports
+          path: |
+            core/build/reports/tests/
+            core/build/test-results/
+            app/build/reports/
+            app/build/test-results/
+            deps.txt
+
+  mobsf:
+    name: MobSF security scan
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MailWail-apk
+          path: dist
+      - name: Start MobSF
+        run: |
+          KEY=$(python3 -c "import secrets;print(secrets.token_hex(32))")
+          echo "::add-mask::$KEY"
+          echo "MOBSF_KEY=$KEY" >> "$GITHUB_ENV"
+          docker run -d --name mobsf -p 8000:8000 -e MOBSF_API_KEY="$KEY" opensecurity/mobile-security-framework-mobsf:latest
+      - name: Scan the APK
+        run: python3 tools/security/mobsf_scan.py dist/MailWail-*.apk http://localhost:8000 "$MOBSF_KEY" mobsf-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobsf-report
+          path: mobsf-report*.json
+
+  release:
+    name: Publish release
+    needs: [build, mobsf]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MailWail-apk
+          path: dist
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$V" dist/* --title "MailWail $V" --notes-file RELEASE_NOTES.md --latest
