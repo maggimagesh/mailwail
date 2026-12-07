@@ -102,7 +102,9 @@ if truthy(app_attrs.get("usesCleartextTraffic")):
 
 exported = []
 for c in components:
-    name = c["attrs"].get("name", "?").strip('"').split(" ")[0]
+    raw = c["attrs"].get("name", "?")
+    m = re.search(r'"([^"]+)"', raw)
+    name = m.group(1) if m else raw
     exp = c["attrs"].get("exported")
     has_filter = any(ch["tag"] == "intent-filter" for ch in c["children"])
     is_exported = truthy(exp) or (exp is None and has_filter)

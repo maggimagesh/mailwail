@@ -91,6 +91,12 @@ android {
     }
 }
 
+// AndroidX's profile installer adds an exported receiver. MailWail keeps only its
+// launcher screen exported, so the library is left out (it only speeds up first start).
+configurations.configureEach {
+    exclude(group = "androidx.profileinstaller", module = "profileinstaller")
+}
+
 dependencies {
     implementation("app.mailwail:core:1.0")
 
