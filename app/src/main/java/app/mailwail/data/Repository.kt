@@ -65,8 +65,7 @@ class Repository private constructor(context: Context, dbName: String?) {
         prefs.edit()
             .putBoolean("armed", next.armed)
             .putString("sound", next.sound.name)
-            .putInt("volume", next.volume)
-            .putBoolean("ring_on_silent", next.ringOnSilent)
+            .putBoolean(KEY_RING_ON_SILENT, next.ringOnSilent)
             .putBoolean("vibrate", next.vibrate)
             .putBoolean("start_soft", next.startSoft)
             .putBoolean("torch", next.torch)
@@ -80,8 +79,7 @@ class Repository private constructor(context: Context, dbName: String?) {
     private fun readSettings() = AppSettings(
         armed = prefs.getBoolean("armed", true),
         sound = AlarmSound.fromStored(prefs.getString("sound", null)),
-        volume = prefs.getInt("volume", AppSettings().volume),
-        ringOnSilent = prefs.getBoolean("ring_on_silent", true),
+        ringOnSilent = prefs.getBoolean(KEY_RING_ON_SILENT, false),
         vibrate = prefs.getBoolean("vibrate", true),
         startSoft = prefs.getBoolean("start_soft", false),
         torch = prefs.getBoolean("torch", false),
@@ -172,6 +170,8 @@ class Repository private constructor(context: Context, dbName: String?) {
 
     companion object {
         private const val PREFS = "mailwail_settings"
+        /** New name in 1.0.11: older builds saved "ring_on_silent" as on, and now everyone starts by following the phone. */
+        internal const val KEY_RING_ON_SILENT = "ring_on_silent_v2"
         private const val K_LAST_ALERT = "last_mail_alert_at"
 
         @Volatile private var instance: Repository? = null

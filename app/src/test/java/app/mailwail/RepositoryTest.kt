@@ -16,11 +16,20 @@ class RepositoryTest {
     private val repo = Repository.forTest(ApplicationProvider.getApplicationContext())
 
     @Test fun settingsAreClampedWhenSaved() {
-        repo.updateSettings { it.copy(volume = 500, snoozeMinutes = 99, sound = AlarmSound.ROOSTER) }
+        repo.updateSettings { it.copy(snoozeMinutes = 99, sound = AlarmSound.ROOSTER) }
         val s = repo.settings.value
-        assertTrue(s.volume in 10..100)
         assertTrue(s.snoozeMinutes in SettingsPolicy.SNOOZE_MINUTES)
         assertEquals(AlarmSound.ROOSTER, s.sound)
+    }
+
+    @Test fun followsThePhoneByDefaultEvenIfAnOldBuildSavedRingOnSilent() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("mailwail_settings", android.content.Context.MODE_PRIVATE)
+            .edit().clear().putBoolean("ring_on_silent", true).putInt("volume", 100).commit()
+        val fresh = Repository.forTest(context)
+        assertEquals(false, fresh.settings.value.ringOnSilent)
+        fresh.updateSettings { it.copy(ringOnSilent = true) }
+        assertEquals(true, Repository.forTest(context).settings.value.ringOnSilent)
     }
 
     @Test fun mailTestFlow() {

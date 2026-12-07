@@ -16,9 +16,8 @@ class MailWailApp : Application() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         val alarm = NotificationChannel(CHANNEL_ALARM, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "The ringing alarm and its Stop button"
-            setSound(null, null) // MailWail plays the alarm sound itself, on the alarm volume
+            setSound(null, null) // MailWail plays the sound itself, at the phone's own volume
             enableVibration(false)
-            setBypassDnd(true)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         val status = NotificationChannel(CHANNEL_STATUS, "Snooze", NotificationManager.IMPORTANCE_LOW).apply {

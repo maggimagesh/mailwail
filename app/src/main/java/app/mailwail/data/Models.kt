@@ -6,8 +6,8 @@ import app.mailwail.core.SettingsPolicy
 data class AppSettings(
     val armed: Boolean = true,
     val sound: AlarmSound = AlarmSound.SIREN,
-    val volume: Int = SettingsPolicy.DEFAULT_VOLUME,
-    val ringOnSilent: Boolean = true,
+    /** Off: follow the phone's silent, vibrate and Do Not Disturb, on the Ring volume. */
+    val ringOnSilent: Boolean = false,
     val vibrate: Boolean = true,
     val startSoft: Boolean = false,
     val torch: Boolean = false,
@@ -16,7 +16,6 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
 ) {
     fun normalized() = copy(
-        volume = SettingsPolicy.volume(volume),
         snoozeMinutes = SettingsPolicy.snooze(snoozeMinutes),
     )
 }

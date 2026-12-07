@@ -88,8 +88,6 @@ class SecurityInputTest {
         assertEquals(5, SettingsPolicy.snooze(7))
         assertEquals(2, SettingsPolicy.snooze(2))
         assertEquals(5, SettingsPolicy.snooze(Int.MIN_VALUE))
-        assertEquals(10, SettingsPolicy.volume(-5))
-        assertEquals(100, SettingsPolicy.volume(1_000))
         assertEquals(0.15f, SettingsPolicy.rampVolume(-1))
         assertEquals(1f, SettingsPolicy.rampVolume(Long.MAX_VALUE))
         assertEquals(AlarmSound.SIREN, AlarmSound.fromStored("ROOSTER' --"))

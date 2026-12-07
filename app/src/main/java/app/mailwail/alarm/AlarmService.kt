@@ -28,18 +28,22 @@ import androidx.core.app.ServiceCompat
 import app.mailwail.MailWailApp
 import app.mailwail.R
 import app.mailwail.core.AlarmSound
+import app.mailwail.core.PhoneMode
+import app.mailwail.core.SoundPlan
+import app.mailwail.core.SoundPolicy
 import app.mailwail.core.SettingsPolicy
 import app.mailwail.data.AppSettings
 import app.mailwail.data.Outcome
 import app.mailwail.data.Repository
 import java.text.DateFormat
 import java.util.Date
-import kotlin.math.ceil
 
 /**
- * Plays the alarm. It uses Android's alarm sound channel, the same one a
- * clock alarm uses, so it rings on silent and through Do Not Disturb's
- * default settings. A foreground service keeps it going with the screen off.
+ * Plays the alarm. It never changes the phone's volume: by default it plays
+ * on the Ring volume and stays quiet when the phone is on silent, vibrate or
+ * Do Not Disturb. With "Ring even on silent" on, it plays on the Alarm
+ * volume, like a clock alarm. A foreground service keeps it going with the
+ * screen off.
  */
 class AlarmService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -47,7 +51,6 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var current: Ringing? = null
-    private var savedAlarmVolume = -1
     private var torchCameraId: String? = null
     private var torchOn = false
     private var soundStartedAt = 0L
@@ -86,7 +89,7 @@ class AlarmService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
         )
         getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_SNOOZED)
-        stopEffects(restoreVolume = false)
+        stopEffects()
         current = ringing
         AlarmState.ringing(ringing)
 
@@ -99,14 +102,15 @@ class AlarmService : Service() {
         wakeLock?.acquire(LIMIT_MILLIS)
 
         val s = Repository.get(this).settings.value
-        startSound(s)
+        val plan = soundPlan(s)
+        if (plan.playSound) startSound(s, plan.useAlarmVolume)
         // A volume button press silences the alarm and it rings again after the snooze time, until Stop.
         volumeButtons = try {
             VolumeButtons(this) { handler.post { snooze() } }
         } catch (_: RuntimeException) {
             null // the ringing screen still catches volume presses
         }
-        if (s.vibrate) startVibration()
+        if (plan.vibrate) startVibration(plan.useAlarmVolume)
         if (s.torch) startTorch()
         handler.removeCallbacks(autoStop)
         handler.postDelayed(autoStop, if (s.ringUntilStopped) LIMIT_MILLIS else SettingsPolicy.AUTO_STOP_MINUTES * 60_000L)
@@ -116,31 +120,41 @@ class AlarmService : Service() {
 
     // ---- sound ----
 
-    private fun startSound(s: AppSettings) {
-        val audio = getSystemService(AudioManager::class.java)
-        if (!s.ringOnSilent && audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        if (s.ringOnSilent && audio != null) raiseAlarmVolume(audio, s.volume)
+    /** Reads the phone's sound mode and Do Not Disturb, then asks [SoundPolicy] what to do. */
+    private fun soundPlan(s: AppSettings): SoundPlan {
+        val mode = when (getSystemService(AudioManager::class.java)?.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> PhoneMode.SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> PhoneMode.VIBRATE
+            else -> PhoneMode.NORMAL
+        }
+        val filter = getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
+        val dndOn = filter != null && filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+            filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        return SoundPolicy.plan(s.ringOnSilent, mode, dndOn, s.vibrate)
+    }
 
+    /** Plays at the phone's own volume (Alarm or Ring); MailWail never raises it. */
+    private fun startSound(s: AppSettings, useAlarmVolume: Boolean) {
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(if (useAlarmVolume) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val mp = createPlayer(soundUri(s.sound), attrs) ?: createPlayer(rawUri(R.raw.siren), attrs) ?: return
         player = mp
         soundStartedAt = System.currentTimeMillis()
-        val level = if (s.ringOnSilent) 1f else s.volume / 100f
+        // 1.0 is the phone's own volume; "Start soft" only goes below it, never above.
         if (s.startSoft) {
-            mp.setVolume(SettingsPolicy.rampVolume(0) * level, SettingsPolicy.rampVolume(0) * level)
+            mp.setVolume(SettingsPolicy.rampVolume(0), SettingsPolicy.rampVolume(0))
             handler.post(object : Runnable {
                 override fun run() {
                     val p = player ?: return
-                    val v = SettingsPolicy.rampVolume(System.currentTimeMillis() - soundStartedAt) * level
+                    val v = SettingsPolicy.rampVolume(System.currentTimeMillis() - soundStartedAt)
                     try { p.setVolume(v, v) } catch (_: IllegalStateException) { return }
-                    if (v < level) handler.postDelayed(this, 1_000L)
+                    if (v < 1f) handler.postDelayed(this, 1_000L)
                 }
             })
         } else {
-            mp.setVolume(level, level)
+            mp.setVolume(1f, 1f)
         }
         try { mp.start() } catch (_: IllegalStateException) { releasePlayer() }
     }
@@ -174,29 +188,6 @@ class AlarmService : Service() {
 
     private fun rawUri(id: Int): Uri = Uri.parse("android.resource://$packageName/$id")
 
-    private fun raiseAlarmVolume(audio: AudioManager, percent: Int) {
-        try {
-            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            val target = ceil(max * percent / 100.0).toInt().coerceIn(1, max)
-            val now = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-            if (now != target) {
-                if (savedAlarmVolume < 0) savedAlarmVolume = now
-                audio.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
-            }
-        } catch (_: SecurityException) {
-            // Some Do Not Disturb modes refuse volume changes; the alarm still plays.
-        }
-    }
-
-    private fun restoreAlarmVolume() {
-        if (savedAlarmVolume < 0) return
-        try {
-            getSystemService(AudioManager::class.java)?.setStreamVolume(AudioManager.STREAM_ALARM, savedAlarmVolume, 0)
-        } catch (_: SecurityException) {
-        }
-        savedAlarmVolume = -1
-    }
-
     private fun releasePlayer() {
         player?.let {
             try { it.stop() } catch (_: IllegalStateException) {}
@@ -208,7 +199,7 @@ class AlarmService : Service() {
     // ---- vibration ----
 
     @Suppress("DEPRECATION")
-    private fun startVibration() {
+    private fun startVibration(useAlarmVolume: Boolean) {
         val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
@@ -218,9 +209,11 @@ class AlarmService : Service() {
         vibrator = v
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 800, 400), 0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+            val usage = if (useAlarmVolume) VibrationAttributes.USAGE_ALARM else VibrationAttributes.USAGE_RINGTONE
+            v.vibrate(effect, VibrationAttributes.createForUsage(usage))
         } else {
-            v.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            val usage = if (useAlarmVolume) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+            v.vibrate(effect, AudioAttributes.Builder().setUsage(usage).build())
         }
     }
 
@@ -265,7 +258,7 @@ class AlarmService : Service() {
 
     // ---- stop and snooze ----
 
-    private fun stopEffects(restoreVolume: Boolean) {
+    private fun stopEffects() {
         handler.removeCallbacksAndMessages(null)
         volumeButtons?.release()
         volumeButtons = null
@@ -273,12 +266,11 @@ class AlarmService : Service() {
         vibrator?.cancel()
         vibrator = null
         stopTorch()
-        if (restoreVolume) restoreAlarmVolume()
     }
 
     private fun finish(outcome: Outcome) {
         val r = current
-        stopEffects(restoreVolume = true)
+        stopEffects()
         if (r != null) Repository.get(this).setOutcome(r.historyId, outcome)
         current = null
         AlarmState.clear()
@@ -287,7 +279,7 @@ class AlarmService : Service() {
 
     private fun snooze() {
         val r = current ?: run { endService(); return }
-        stopEffects(restoreVolume = true)
+        stopEffects()
         val minutes = Repository.get(this).settings.value.snoozeMinutes
         val at = System.currentTimeMillis() + minutes * 60_000L
         AlarmController.scheduleAt(this, at, r)
@@ -305,7 +297,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
-        stopEffects(restoreVolume = true)
+        stopEffects()
         wakeLock?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }

@@ -1,4 +1,6 @@
-MailWail rings a loud alarm when a Gmail alert contains your words, even at midnight, on silent and on the lock screen. It starts with one rule, "Booking open"; set your own words in the Rules tab.
+MailWail rings an alarm when a Gmail alert contains your words, at the volume you set on your phone. It starts with one rule, "Booking open"; set your own words in the Rules tab.
+
+It follows your phone's sound settings: it plays at the Ring volume, and stays quiet on silent, vibrate and Do Not Disturb. To ring like a clock alarm even on silent, turn on Settings → Ring even on silent and Do Not Disturb; it then plays at your Alarm volume. MailWail never turns your volume up.
 
 Press a volume button to silence a ringing alarm: it rings again after the time set in Settings → Ring again after (5 minutes by default) until you tap Stop.
 

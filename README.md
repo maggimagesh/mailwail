@@ -1,6 +1,6 @@
 # MailWail
 
-An Android app that rings a loud alarm when a Gmail alert contains the words you choose. It rings at midnight, on silent, through Do Not Disturb and over the lock screen, so you never miss the mail you are waiting for.
+An Android app that rings a loud alarm when a Gmail alert contains the words you choose. It rings over the lock screen at the volume you set on your phone, so you never miss the mail you are waiting for.
 
 Out of the box it has one rule, **Booking open**, which rings for a mail such as "Show Name bookings open at Venue Name". Change it to anything you like.
 
@@ -21,6 +21,12 @@ Out of the box it has one rule, **Booking open**, which rings for a mail such as
 7. Use the switch on a rule to turn it off without deleting it.
 
 Words match from the start of a word and ignore case, accents and punctuation, so `booking` also matches "Bookings" but not "rebooking".
+
+## How loud it rings
+MailWail never changes your phone's volume.
+- **Normally** it plays at your phone's **Ring volume**. 50% plays at 50% and 0% is silent. On silent, vibrate or Do Not Disturb it makes no sound (on vibrate it only vibrates).
+- **Settings → Ring even on silent and Do Not Disturb** (off by default) makes it ring like a clock alarm instead, at your phone's **Alarm volume**. Turn it on for nights when you must not miss the mail.
+- To set either volume, press a volume button when nothing is ringing, then tap the settings dots on the volume bar to see the Ring and Alarm sliders. While MailWail is ringing, a volume button silences it instead.
 
 ## When it rings
 - **Stop** (in the ringing screen, the notification or Home) ends the alarm.
