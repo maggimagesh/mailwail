@@ -23,14 +23,15 @@ public class PostActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
-            handle(getIntent());
+            handle(this, getIntent());
         } finally {
             finish();
         }
     }
 
-    private void handle(Intent intent) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
+    /** Shared with {@link PostReceiver}, which posts the same way without opening a screen. */
+    static void handle(android.content.Context context, Intent intent) {
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm == null || intent == null) return;
         if ("cancel_all".equals(intent.getStringExtra("action"))) {
             nm.cancelAll();
@@ -46,7 +47,7 @@ public class PostActivity extends Activity {
         String preview = decode(intent.getStringExtra("preview"));
         int id = intent.getIntExtra("id", 1);
 
-        Notification n = new Notification.Builder(this, CHANNEL)
+        Notification n = new Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_email)
                 .setContentTitle(sender)
                 .setContentText(subject)

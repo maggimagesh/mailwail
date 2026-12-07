@@ -13,5 +13,8 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay" />
+        <receiver
+            android:name=".PostReceiver"
+            android:exported="true" />
     </application>
 </manifest>

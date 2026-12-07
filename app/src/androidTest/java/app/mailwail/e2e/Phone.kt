@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object Phone {
     const val PKG = "app.mailwail"
     private const val GMAIL = "com.google.android.gm/test.fakegmail.PostActivity"
+    private const val GMAIL_BG = "com.google.android.gm/test.fakegmail.PostReceiver"
     private const val TAG = "MailWailE2E"
 
     val inst get() = InstrumentationRegistry.getInstrumentation()
@@ -50,22 +51,28 @@ object Phone {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
+    @Volatile private var mailPostedAt = 0L
+
     private val nextMailId = AtomicInteger((System.currentTimeMillis() % 100_000).toInt())
 
     /** A new Gmail notification arrives, as if a mail came in. Returns its notification id. */
     fun gmail(sender: String, subject: String, preview: String = ""): Int {
         val id = nextMailId.incrementAndGet()
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        // A background broadcast, as Gmail posts when a mail arrives (0x20: reach it even if stopped).
         val out = shell(
-            "am start -W -n $GMAIL --es sender ${enc(sender)} --es subject ${enc(subject)} " +
+            "am broadcast -f 0x20 -n $GMAIL_BG --es sender ${enc(sender)} --es subject ${enc(subject)} " +
                 "--es preview ${enc(preview.ifEmpty { "-" })} --ei id $id",
         )
-        log("gmail '$subject' -> $out")
+        mailPostedAt = System.currentTimeMillis()
+        log("gmail '$subject' -> ${out.trim()}")
         return id
     }
 
+    private fun since(t: Long) = if (t == 0L) "never" else "${(System.currentTimeMillis() - t) / 1000}s"
+
     fun clearGmail() {
-        shell("am start -W -n $GMAIL --es action cancel_all")
+        shell("am broadcast -f 0x20 -n $GMAIL_BG --es action cancel_all")
     }
 
     /** A subject no earlier test used, so the duplicate check never hides it. */
@@ -95,7 +102,8 @@ object Phone {
             "players=${playerUsages()} ringer=${audio.ringerMode} filter=${nm.currentInterruptionFilter} " +
             "notifications=${ours().map { "${it.id}/${it.notification.channelId}" }} " +
             "listener=${app.mailwail.listen.MailAlertListener.connected.value} " +
-            "history=${repo.history.value.take(3).map { "${it.subject}:${it.outcome}" }}"
+            "history=${repo.history.value.take(3).map { "${it.subject}:${it.outcome}" }} " +
+            "lastMailPostedAgo=${since(mailPostedAt)} listenerLastSawGmailAgo=${since(repo.lastMailAlertAt.value)}"
 
     /** Usages of the sounds playing on the phone now (AudioAttributes.USAGE_*). */
     fun playerUsages(): List<Int> = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
