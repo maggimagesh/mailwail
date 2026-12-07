@@ -34,7 +34,7 @@ object AlertParser {
         // A summary of several mails lists one line per mail ("Sender  Subject").
         for (line in n.textLines.take(MAX_LINES)) {
             val l = cap(line).trim()
-            if (l.isNotEmpty()) out.add(MailAlert(pkg, "", l, ""))
+            if (l.isNotEmpty()) out.add(MailAlert(pkg, "", l, "", fromSummary = true))
         }
         return out
     }

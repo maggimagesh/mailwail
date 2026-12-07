@@ -37,4 +37,13 @@ class SoundPolicyTest {
             assertEquals(SoundPlan(playSound = true, vibrate = false, useAlarmVolume = true), p)
         }
     }
+
+    @Test fun quietOnlyWhenThereIsNoSoundAndNoVibration() {
+        assertTrue(SoundPolicy.plan(false, PhoneMode.SILENT, dndOn = false, vibrateSetting = true).isQuiet)
+        assertTrue(SoundPolicy.plan(false, PhoneMode.NORMAL, dndOn = true, vibrateSetting = true).isQuiet)
+        assertTrue(SoundPolicy.plan(false, PhoneMode.VIBRATE, dndOn = false, vibrateSetting = false).isQuiet)
+        assertFalse(SoundPolicy.plan(false, PhoneMode.VIBRATE, dndOn = false, vibrateSetting = true).isQuiet)
+        assertFalse(SoundPolicy.plan(false, PhoneMode.NORMAL, dndOn = false, vibrateSetting = false).isQuiet)
+        assertFalse(SoundPolicy.plan(true, PhoneMode.SILENT, dndOn = true, vibrateSetting = false).isQuiet)
+    }
 }

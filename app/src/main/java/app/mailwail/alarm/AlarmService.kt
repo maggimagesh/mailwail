@@ -10,7 +10,6 @@ import android.content.pm.ServiceInfo
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -26,17 +25,13 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.mailwail.MailWailApp
+import app.mailwail.MainActivity
 import app.mailwail.R
 import app.mailwail.core.AlarmSound
-import app.mailwail.core.PhoneMode
-import app.mailwail.core.SoundPlan
-import app.mailwail.core.SoundPolicy
 import app.mailwail.core.SettingsPolicy
 import app.mailwail.data.AppSettings
 import app.mailwail.data.Outcome
 import app.mailwail.data.Repository
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * Plays the alarm. It never changes the phone's volume: by default it plays
@@ -66,15 +61,10 @@ class AlarmService : Service() {
                 val ringing = Ringing.from(intent)
                 if (ringing != null) {
                     startRinging(ringing)
-                } else if (current == null) {
+                } else {
                     // A foreground start must always show a notification, even when there is nothing to ring.
-                    ServiceCompat.startForeground(
-                        this, NOTIFICATION_RINGING,
-                        NotificationCompat.Builder(this, MailWailApp.CHANNEL_STATUS)
-                            .setSmallIcon(R.drawable.ic_stat_mailwail).setContentTitle("MailWail").setSilent(true).build(),
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
-                    )
-                    endService()
+                    satisfyForegroundStart()
+                    if (current == null) endService()
                 }
             }
             else -> if (current == null) stopSelf()
@@ -83,12 +73,16 @@ class AlarmService : Service() {
     }
 
     private fun startRinging(ringing: Ringing) {
+        val s = Repository.get(this).settings.value
+        val plan = PhoneSound.plan(this, s)
+        if (plan.isQuiet) {
+            showQuietly(ringing)
+            return
+        }
         // Must be called within seconds of the service starting.
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_RINGING, buildNotification(ringing),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
-        )
+        ServiceCompat.startForeground(this, NOTIFICATION_RINGING, buildNotification(ringing), fgsType())
         getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_SNOOZED)
+        replaceEarlierAlarms(ringing)
         stopEffects()
         current = ringing
         AlarmState.ringing(ringing)
@@ -101,8 +95,6 @@ class AlarmService : Service() {
         }
         wakeLock?.acquire(LIMIT_MILLIS)
 
-        val s = Repository.get(this).settings.value
-        val plan = soundPlan(s)
         if (plan.playSound) startSound(s, plan.useAlarmVolume)
         // A volume button press silences the alarm and it rings again after the snooze time, until Stop.
         volumeButtons = try {
@@ -118,20 +110,63 @@ class AlarmService : Service() {
 
     private val autoStop = Runnable { finish(Outcome.MISSED) }
 
-    // ---- sound ----
-
-    /** Reads the phone's sound mode and Do Not Disturb, then asks [SoundPolicy] what to do. */
-    private fun soundPlan(s: AppSettings): SoundPlan {
-        val mode = when (getSystemService(AudioManager::class.java)?.ringerMode) {
-            AudioManager.RINGER_MODE_SILENT -> PhoneMode.SILENT
-            AudioManager.RINGER_MODE_VIBRATE -> PhoneMode.VIBRATE
-            else -> PhoneMode.NORMAL
+    /**
+     * Only one alarm rings at a time. A new one takes over from an alarm that
+     * is still ringing or snoozed, and the history says so.
+     */
+    private fun replaceEarlierAlarms(next: Ringing) {
+        val repo = Repository.get(this)
+        current?.let { if (it.historyId != next.historyId) repo.setOutcome(it.historyId, Outcome.REPLACED) }
+        SnoozeStore.load(this)?.let { snoozed ->
+            if (snoozed.ringing.historyId != next.historyId) {
+                AlarmController.cancelScheduled(this)
+                repo.setOutcome(snoozed.ringing.historyId, Outcome.REPLACED)
+            }
         }
-        val filter = getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
-        val dndOn = filter != null && filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
-            filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-        return SoundPolicy.plan(s.ringOnSilent, mode, dndOn, s.vibrate)
+        SnoozeStore.clear(this)
     }
+
+    /**
+     * The phone is on silent, vibrate (with Vibrate off) or Do Not Disturb, so
+     * the alarm may make no sound and no vibration. MailWail then posts a quiet
+     * notification only: no ringing screen, no screen turning on, and the
+     * volume buttons keep working as usual. An alarm already ringing is left alone.
+     */
+    private fun showQuietly(r: Ringing) {
+        val ringingNow = current
+        satisfyForegroundStart()
+        postQuietNotice(r)
+        Repository.get(this).setOutcome(r.historyId, Outcome.QUIET)
+
+        var snoozed = SnoozeStore.load(this)
+        if (snoozed != null && snoozed.ringing.historyId == r.historyId) {
+            // This was that snooze ending.
+            SnoozeStore.clear(this)
+            getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_SNOOZED)
+            snoozed = null
+        } else if (snoozed != null) {
+            // Another alarm is still snoozed: make sure it still rings later.
+            AlarmController.scheduleAt(this, maxOf(snoozed.atMillis, System.currentTimeMillis() + 1_000L), snoozed.ringing)
+        }
+        when {
+            ringingNow != null -> AlarmState.ringing(ringingNow)
+            snoozed != null -> AlarmState.snoozed(snoozed.atMillis)
+            else -> AlarmState.clear()
+        }
+        if (ringingNow == null) endService()
+    }
+
+    /** Every foreground start must post a notification: the ringing one if an alarm rings, else a brief placeholder. */
+    private fun satisfyForegroundStart() {
+        val n = current?.let { buildNotification(it) }
+            ?: NotificationCompat.Builder(this, MailWailApp.CHANNEL_STATUS)
+                .setSmallIcon(R.drawable.ic_stat_mailwail).setContentTitle("MailWail").setSilent(true).build()
+        ServiceCompat.startForeground(this, NOTIFICATION_RINGING, n, fgsType())
+    }
+
+    private fun fgsType() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+
+    // ---- sound ----
 
     /** Plays at the phone's own volume (Alarm or Ring); MailWail never raises it. */
     private fun startSound(s: AppSettings, useAlarmVolume: Boolean) {
@@ -282,11 +317,12 @@ class AlarmService : Service() {
         stopEffects()
         val minutes = Repository.get(this).settings.value.snoozeMinutes
         val at = System.currentTimeMillis() + minutes * 60_000L
+        SnoozeStore.save(this, at, r)
         AlarmController.scheduleAt(this, at, r)
         Repository.get(this).setOutcome(r.historyId, Outcome.SNOOZED)
         current = null
         AlarmState.snoozed(at)
-        postSnoozedNotification(r, at)
+        AlarmController.showSnoozedNotice(this, r, at)
         endService()
     }
 
@@ -330,23 +366,26 @@ class AlarmService : Service() {
             .build()
     }
 
-    private fun postSnoozedNotification(r: Ringing, at: Long) {
-        val cancel = PendingIntent.getBroadcast(
-            this, 3,
-            r.putInto(Intent(this, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_CANCEL_SNOOZE)),
+    private fun postQuietNotice(r: Ringing) {
+        val open = PendingIntent.getActivity(
+            this, 4, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
-        val n = NotificationCompat.Builder(this, MailWailApp.CHANNEL_STATUS)
+        val why = "Your phone is on silent or Do Not Disturb, so MailWail didn't ring."
+        val n = NotificationCompat.Builder(this, MailWailApp.CHANNEL_QUIET)
             .setSmallIcon(R.drawable.ic_stat_mailwail)
-            .setContentTitle("Snoozed until $time")
-            .setContentText(r.ruleName)
-            .setOngoing(true)
+            .setContentTitle(r.ruleName)
+            .setContentText(r.subject.ifBlank { why })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(r.subject, why).filter { it.isNotBlank() }.joinToString("\n")))
+            .setCategory(NotificationCompat.CATEGORY_EMAIL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(0xFF00B5EF.toInt())
             .setSilent(true)
-            .addAction(0, "Stop alarm", cancel)
+            .setAutoCancel(true)
+            .setContentIntent(open)
             .build()
         try {
-            getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_SNOOZED, n)
+            getSystemService(NotificationManager::class.java)?.notify(quietNoticeId(r), n)
         } catch (_: SecurityException) {
         }
     }
@@ -354,6 +393,10 @@ class AlarmService : Service() {
     companion object {
         const val NOTIFICATION_RINGING = 1
         const val NOTIFICATION_SNOOZED = 2
+        private const val NOTIFICATION_QUIET_BASE = 1_000
+
+        /** Each quiet alert keeps its own notification, so two mails on silent both show. */
+        internal fun quietNoticeId(r: Ringing): Int = NOTIFICATION_QUIET_BASE + (r.historyId % 100_000).toInt()
         private const val LIMIT_MILLIS = 60 * 60_000L // never ring for more than an hour
         private const val ACTION_RING = "app.mailwail.action.SERVICE_RING"
         private const val ACTION_STOP = "app.mailwail.action.SERVICE_STOP"

@@ -24,13 +24,14 @@ Words match from the start of a word and ignore case, accents and punctuation, s
 
 ## How loud it rings
 MailWail never changes your phone's volume.
-- **Normally** it plays at your phone's **Ring volume**. 50% plays at 50% and 0% is silent. On silent, vibrate or Do Not Disturb it makes no sound (on vibrate it only vibrates).
+- **Normally** it plays at your phone's **Ring volume**. 50% plays at 50% and 0% is silent. On silent, vibrate or Do Not Disturb it makes no sound (on vibrate it only vibrates). When it may neither ring nor vibrate, it shows a quiet notification instead: no ringing screen, the screen stays off, and your volume buttons work as usual.
 - **Settings → Ring even on silent and Do Not Disturb** (off by default) makes it ring like a clock alarm instead, at your phone's **Alarm volume**. Turn it on for nights when you must not miss the mail.
 - To set either volume, press a volume button when nothing is ringing, then tap the settings dots on the volume bar to see the Ring and Alarm sliders. While MailWail is ringing, a volume button silences it instead.
 
 ## When it rings
 - **Stop** (in the ringing screen, the notification or Home) ends the alarm.
-- **A volume button**, or **Snooze**, silences it. It rings again after the time you pick in **Settings → Ring again after** (1, 2, 5, 10 or 15 minutes; 5 by default), and keeps coming back until you tap Stop.
+- **A volume button**, or **Snooze**, silences it. It rings again after the time you pick in **Settings → Ring again after** (1, 2, 5, 10 or 15 minutes; 5 by default), and keeps coming back until you tap Stop. A snooze survives a phone restart.
+- One alarm rings at a time: a new matching mail takes over from one that is ringing or snoozed, and the history says so.
 
 ## Run the real mail test
 1. Open **Settings → Real mail test** (or the last step of setup).
@@ -38,7 +39,9 @@ MailWail never changes your phone's volume.
 3. Tap **I've sent it, start waiting** and lock the phone.
 4. MailWail should ring within a minute of the mail arriving. If it doesn't, the screen tells you whether Gmail's alert reached MailWail and lists the fixes to try. Gmail sometimes stays quiet for mail you send to yourself, so sending from another address helps.
 
-**Test alarm** on Home rings straight away, without a mail, to check the sound and the lock screen.
+**Test alarm** on Home rings straight away, without a mail, to check the sound and the lock screen. On silent or Do Not Disturb it says so and only shows the quiet notification.
+
+If Home says the phone cut MailWail off from Gmail alerts, tap it to reconnect. If that keeps happening, turn MailWail's notification access off and on, and leave it out of battery saving.
 
 ## Privacy
 - No internet permission: the app cannot send anything anywhere.
@@ -51,7 +54,7 @@ Every push runs `.github/workflows/build.yml`:
 - `tools/security/scan_sources.py`: no networking, code loading, logging or string-built SQL in the source, and no web addresses except the two profile links.
 - Core logic tests (`core/`) and app tests with Robolectric (`app/src/test`), including SQL-injection, ReDoS and link tests.
 - Android lint, with security checks treated as errors.
-- `tools/security/check_apk.py`: permission allowlist, no INTERNET, only the launcher screen exported, backup off, no network calls in the compiled code.
+- `tools/security/check_apk.py`: permission allowlist, no INTERNET, only the launcher screen and the restart receiver exported (the receiver listens only to Android's own restart and update broadcasts), backup off, no network calls in the compiled code.
 - `tools/security/osv_check.py`: every library shipped in the app checked against osv.dev.
 - A MobSF static scan.
 

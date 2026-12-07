@@ -13,7 +13,10 @@ enum class PhoneMode { NORMAL, VIBRATE, SILENT }
  *   false: play on the phone's Ring volume, which silent, vibrate and
  *   Do Not Disturb already turn off.
  */
-data class SoundPlan(val playSound: Boolean, val vibrate: Boolean, val useAlarmVolume: Boolean)
+data class SoundPlan(val playSound: Boolean, val vibrate: Boolean, val useAlarmVolume: Boolean) {
+    /** Neither sound nor vibration: MailWail only posts a quiet notification, with no ringing screen. */
+    val isQuiet: Boolean get() = !playSound && !vibrate
+}
 
 object SoundPolicy {
     /**

@@ -1,5 +1,7 @@
 package app.mailwail.listen
 
+import android.content.ComponentName
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.mailwail.alarm.AlarmController
@@ -7,6 +9,9 @@ import app.mailwail.core.Decision
 import app.mailwail.core.NotificationFields
 import app.mailwail.core.SourceFilter
 import app.mailwail.data.Repository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -20,13 +25,17 @@ class MailAlertListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        _connected.value = true
         if (worker == null) worker = Executors.newSingleThreadExecutor { r -> Thread(r, "mailwail-listen") }
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        _connected.value = false
         worker?.shutdown()
         worker = null
+        // Some phones cut the link to save battery. Ask Android to connect MailWail again.
+        reconnect(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -59,8 +68,25 @@ class MailAlertListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        _connected.value = false
         worker?.shutdown()
         worker = null
         super.onDestroy()
+    }
+
+    companion object {
+        private val _connected = MutableStateFlow(false)
+
+        /** True while Android is passing Gmail alerts to MailWail. */
+        val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+        /** Asks Android to connect MailWail's listener again. Does nothing if access is off. */
+        fun reconnect(context: Context) {
+            try {
+                requestRebind(ComponentName(context.applicationContext, MailAlertListener::class.java))
+            } catch (_: RuntimeException) {
+                // Access is off or the phone refused; the home screen shows the way to fix it.
+            }
+        }
     }
 }

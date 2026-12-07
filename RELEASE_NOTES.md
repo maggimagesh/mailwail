@@ -4,7 +4,16 @@ It follows your phone's sound settings: it plays at the Ring volume, and stays q
 
 Press a volume button to silence a ringing alarm: it rings again after the time set in Settings → Ring again after (5 minutes by default) until you tap Stop.
 
-The version now shows at the bottom of Home and Settings. Every push raises the last number (bug fixes); [minor] or [major] at the start or end of a commit's first line raises the others.
+**Fixed in 2.0.2**
+- On silent, vibrate (with Vibrate off) or Do Not Disturb, a matching mail now shows a quiet notification only. The ringing screen no longer lights up, and the volume buttons keep working.
+- If the phone cuts MailWail off from Gmail alerts, it asks to reconnect, and Home shows it with a tap to reconnect.
+- A snoozed alarm now rings again after a phone restart.
+- Stop on Home now also ends a snoozed alarm and its notification.
+- A new alarm that takes over from a ringing or snoozed one is marked in the history, and stopping it no longer cancels the other by surprise.
+- A short subject no longer hides a longer, different mail for 30 minutes.
+- Home no longer says "Rings loud, even at midnight".
+
+The version shows at the bottom of Home and Settings. Every push raises the last number (bug fixes).
 
 **Install**
 1. Uninstall any older MailWail first (builds are signed with a test key for now).

@@ -71,10 +71,24 @@ class AlarmDeciderTest {
     }
 
     @Test fun overlapNeedsTwoWordsUnlessExact() {
-        assertTrue(AlarmDecider.overlaps(listOf("a", "b"), listOf("x", "a", "b", "y")))
+        assertTrue(AlarmDecider.overlaps(listOf("a", "b"), listOf("x", "a", "b")))
+        assertEquals(false, AlarmDecider.overlaps(listOf("a", "b"), listOf("x", "a", "b", "y")))
+        assertEquals(false, AlarmDecider.overlaps(listOf("a", "b"), listOf("a", "b", "y")))
         assertTrue(AlarmDecider.overlaps(listOf("example"), listOf("example")))
         assertEquals(false, AlarmDecider.overlaps(listOf("example"), listOf("example", "booking")))
         assertEquals(false, AlarmDecider.overlaps(emptyList(), listOf("a")))
+    }
+
+    @Test fun shortSubjectDoesNotHideALongerDifferentMail() {
+        val decider = AlarmDecider()
+        assertIs<Decision.Ring>(decider.decide(gmail("Example bookings open"), rules, true, 1_000))
+        assertIs<Decision.Ring>(decider.decide(gmail("Example bookings open for the late show"), rules, true, 2_000))
+        assertIs<Decision.Ring>(decider.decide(gmail("Reminder: Example bookings open"), rules, true, 3_000))
+        assertIs<Decision.Ring>(decider.decide(gmail("Example bookings"), rules, true, 3_500))
+        // The summary line for the first mail is still the same mail.
+        assertEquals(Decision.Reason.DUPLICATE,
+            (decider.decide(NotificationFields("com.google.android.gm", title = "3 new messages",
+                textLines = listOf("Magesh Kumar   Example bookings open")), rules, true, 4_000) as Decision.Ignored).reason)
     }
 
     @Test fun rememberedListStaysSmall() {

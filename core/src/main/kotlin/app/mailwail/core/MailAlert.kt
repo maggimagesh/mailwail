@@ -6,6 +6,8 @@ data class MailAlert(
     val sender: String,
     val subject: String,
     val preview: String,
+    /** A line of Gmail's "N new messages" summary ("Sender  Subject"), not a mail's own alert. */
+    val fromSummary: Boolean = false,
 )
 
 /**

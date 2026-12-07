@@ -66,6 +66,11 @@ object AlarmState {
         _snoozedUntil.value = untilMillis
     }
 
+    /** The snooze ended or was stopped; an alarm ringing now keeps ringing. */
+    fun clearSnooze() {
+        _snoozedUntil.value = 0L
+    }
+
     fun clear() {
         _ringing.value = null
         _snoozedUntil.value = 0L

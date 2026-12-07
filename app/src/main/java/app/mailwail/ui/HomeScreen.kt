@@ -1,5 +1,6 @@
 package app.mailwail.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,8 +36,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,7 +55,9 @@ import app.mailwail.alarm.AlarmState
 import app.mailwail.data.HistoryEntry
 import app.mailwail.data.Outcome
 import app.mailwail.data.Repository
+import app.mailwail.listen.MailAlertListener
 import app.mailwail.system.Step
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(repo: Repository, setup: SetupStatus, modifier: Modifier, onFixSetup: () -> Unit, onMailTest: () -> Unit) {
@@ -110,14 +117,32 @@ fun HomeScreen(repo: Repository, setup: SetupStatus, modifier: Modifier, onFixSe
             SectionTitle("Listening to")
             MwCard {
                 val listening = setup.isDone(Step.LISTEN)
+                val connected by MailAlertListener.connected.collectAsState()
+                // Android connects the listener a moment after the app opens, so wait before warning.
+                var settled by remember { mutableStateOf(false) }
+                LaunchedEffect(listening) {
+                    settled = false
+                    delay(5_000)
+                    settled = true
+                }
+                val cutOff = listening && !connected && settled
                 LinkRow(
                     icon = Icons.Rounded.MarkEmailRead,
                     title = "Gmail alerts",
-                    subtitle = if (listening) {
-                        "On · works offline, no internet needed" + if (lastAlert > 0) "\nLast alert seen: ${formatWhen(lastAlert)}" else ""
-                    } else "Off · tap to turn on",
-                    subtitleColor = if (listening) null else MaterialTheme.colorScheme.error,
-                    onClick = onFixSetup,
+                    subtitle = when {
+                        !listening -> "Off · tap to turn on"
+                        cutOff -> "On, but the phone cut MailWail off · tap to reconnect"
+                        else -> "On · works offline, no internet needed" + if (lastAlert > 0) "\nLast alert seen: ${formatWhen(lastAlert)}" else ""
+                    },
+                    subtitleColor = if (listening && !cutOff) null else MaterialTheme.colorScheme.error,
+                    onClick = {
+                        if (cutOff) {
+                            MailAlertListener.reconnect(context)
+                            Toast.makeText(context, "Reconnecting to Gmail alerts. If this stays, turn MailWail's notification access off and on.", Toast.LENGTH_LONG).show()
+                        } else {
+                            onFixSetup()
+                        }
+                    },
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LinkRow(
@@ -169,7 +194,7 @@ private fun ArmedCard(armed: Boolean, onChange: (Boolean) -> Unit) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(if (armed) "Armed" else "Paused", color = fg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(if (armed) "Rings loud, even at midnight" else "No alarms will ring", color = fg, fontSize = 14.sp)
+            Text(if (armed) "Rings when a mail fits your rules" else "No alarms will ring", color = fg, fontSize = 14.sp)
         }
         Switch(
             checked = armed, onCheckedChange = onChange,
@@ -189,6 +214,8 @@ private fun HistoryRow(h: HistoryEntry) {
             Outcome.STOPPED -> "Stopped"
             Outcome.SNOOZED -> "Snoozed"
             Outcome.MISSED -> "Rang, not stopped"
+            Outcome.QUIET -> "Phone on silent, didn't ring"
+            Outcome.REPLACED -> "A newer alarm took over"
         }
         Text(
             listOf(formatWhen(h.atMillis), if (h.isTest) "Test" else h.ruleName, what).joinToString(" · "),

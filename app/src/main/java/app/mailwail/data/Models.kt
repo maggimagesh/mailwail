@@ -20,7 +20,11 @@ data class AppSettings(
     )
 }
 
-enum class Outcome { RINGING, STOPPED, SNOOZED, MISSED }
+/**
+ * What became of an alarm. QUIET: the phone was on silent or Do Not Disturb, so
+ * only a quiet notification showed. REPLACED: a newer alarm took over from it.
+ */
+enum class Outcome { RINGING, STOPPED, SNOOZED, MISSED, QUIET, REPLACED }
 
 data class HistoryEntry(
     val id: Long,

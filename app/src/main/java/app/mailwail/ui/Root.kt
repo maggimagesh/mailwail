@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.mailwail.data.Repository
+import app.mailwail.listen.MailAlertListener
 import app.mailwail.system.Setup
 import app.mailwail.system.Step
 
@@ -55,6 +56,8 @@ fun MailWailRoot() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumes++
         repo.refreshAsync()
+        // If the phone cut MailWail off from Gmail alerts, ask Android to connect it again.
+        if (!MailAlertListener.connected.value && Setup.isDone(context, Step.LISTEN)) MailAlertListener.reconnect(context)
     }
     val setup = remember(resumes) { readSetup(context) }
 

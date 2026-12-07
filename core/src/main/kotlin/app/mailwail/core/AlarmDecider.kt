@@ -18,7 +18,9 @@ class AlarmDecider(
     private val repeatWindowMillis: Long = 30 * 60_000L,
     private val maxRemembered: Int = 50,
 ) {
-    private val recent = ArrayDeque<Pair<Long, List<String>>>()
+    private class Seen(val at: Long, val words: List<String>, val fromSummary: Boolean)
+
+    private val recent = ArrayDeque<Seen>()
 
     @Synchronized
     fun decide(n: NotificationFields, rules: List<Rule>, armed: Boolean, nowMillis: Long): Decision {
@@ -32,11 +34,11 @@ class AlarmDecider(
         for (alert in alerts) {
             val rule = RuleMatcher.firstMatch(rules, alert) ?: continue
             val key = Text.words(alert.subject)
-            if (recent.any { (_, seen) -> overlaps(seen, key) }) {
+            if (recent.any { sameMail(it.words, it.fromSummary, key, alert.fromSummary) }) {
                 sawDuplicate = true
                 continue
             }
-            remember(nowMillis, key)
+            remember(nowMillis, key, alert.fromSummary)
             return Decision.Ring(rule, alert)
         }
         return Decision.Ignored(if (sawDuplicate) Decision.Reason.DUPLICATE else Decision.Reason.NO_MATCH, true)
@@ -46,36 +48,42 @@ class AlarmDecider(
     fun reset() = recent.clear()
 
     private fun forgetOld(now: Long) {
-        while (recent.isNotEmpty() && (now - recent.first().first > repeatWindowMillis || now < recent.first().first)) {
+        while (recent.isNotEmpty() && (now - recent.first().at > repeatWindowMillis || now < recent.first().at)) {
             recent.removeFirst()
         }
     }
 
-    private fun remember(now: Long, key: List<String>) {
+    private fun remember(now: Long, key: List<String>, fromSummary: Boolean) {
         if (key.isEmpty()) return
-        recent.addLast(now to key)
+        recent.addLast(Seen(now, key, fromSummary))
         while (recent.size > maxRemembered) recent.removeFirst()
     }
 
     companion object {
-        /** True when one word list appears, in order and unbroken, inside the other. */
+        /**
+         * Two mails' own alerts are the same mail only when their subjects match
+         * exactly. A summary line carries the sender in front, so it is the same
+         * mail as an alert whose subject it ends with.
+         */
+        fun sameMail(a: List<String>, aFromSummary: Boolean, b: List<String>, bFromSummary: Boolean): Boolean =
+            if (aFromSummary != bFromSummary) overlaps(a, b) else a.isNotEmpty() && a == b
+
+        /**
+         * True when two subjects are the same mail. Gmail's summary lists each
+         * mail as "Sender  Subject", so a line that ends with an earlier subject
+         * is that mail again. A shorter subject inside a longer one is not:
+         * "Bookings open" must not hide "Bookings open for the late show".
+         */
         fun overlaps(a: List<String>, b: List<String>): Boolean {
             if (a.isEmpty() || b.isEmpty()) return false
             if (a == b) return true
             // A one-word subject could hide many different mails, so only an
             // exact repeat counts for it.
             if (a.size < 2 || b.size < 2) return false
-            return contains(a, b) || contains(b, a)
+            return endsWith(a, b) || endsWith(b, a)
         }
 
-        private fun contains(hay: List<String>, needle: List<String>): Boolean {
-            if (needle.size > hay.size) return false
-            for (start in 0..hay.size - needle.size) {
-                var ok = true
-                for (j in needle.indices) if (hay[start + j] != needle[j]) { ok = false; break }
-                if (ok) return true
-            }
-            return false
-        }
+        private fun endsWith(hay: List<String>, tail: List<String>): Boolean =
+            tail.size <= hay.size && hay.subList(hay.size - tail.size, hay.size) == tail
     }
 }

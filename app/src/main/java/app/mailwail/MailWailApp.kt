@@ -3,6 +3,7 @@ package app.mailwail
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import app.mailwail.alarm.AlarmController
 import app.mailwail.data.Repository
 
 class MailWailApp : Application() {
@@ -10,6 +11,7 @@ class MailWailApp : Application() {
         super.onCreate()
         createChannels()
         Repository.get(this)
+        AlarmController.loadSnoozeState(this)
     }
 
     private fun createChannels() {
@@ -24,11 +26,17 @@ class MailWailApp : Application() {
             description = "Shows when a snoozed alarm will ring again"
             setSound(null, null)
         }
-        nm.createNotificationChannels(listOf(alarm, status))
+        val quiet = NotificationChannel(CHANNEL_QUIET, "Quiet alerts", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "A matching mail while your phone is on silent or Do Not Disturb"
+            setSound(null, null) // never makes a sound
+            enableVibration(false)
+        }
+        nm.createNotificationChannels(listOf(alarm, status, quiet))
     }
 
     companion object {
         const val CHANNEL_ALARM = "alarm"
         const val CHANNEL_STATUS = "status"
+        const val CHANNEL_QUIET = "quiet"
     }
 }

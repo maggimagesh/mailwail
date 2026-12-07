@@ -23,6 +23,7 @@ ALLOWED_PERMISSIONS = {
     "android.permission.WAKE_LOCK",
     "android.permission.VIBRATE",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
     # Added by AndroidX: a signature permission that keeps MailWail's own receivers private.
     "app.mailwail.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
@@ -111,8 +112,28 @@ for c in components:
     print(f"  {c['tag']:9} {name}  exported={'yes' if is_exported else 'no'}")
     if is_exported:
         exported.append(name)
-if exported != ["app.mailwail.MainActivity"]:
-    problems.append(f"exported components should be only MainActivity, found {exported}")
+# Only Android's own protected broadcasts may reach the restart receiver.
+BOOT_ACTIONS = {"android.intent.action.BOOT_COMPLETED", "android.intent.action.MY_PACKAGE_REPLACED"}
+for c in components:
+    raw = c["attrs"].get("name", "?")
+    m = re.search(r'"([^"]+)"', raw)
+    if (m.group(1) if m else raw) != "app.mailwail.alarm.BootReceiver":
+        continue
+    actions = set()
+    for f in c["children"]:
+        if f["tag"] != "intent-filter":
+            continue
+        for ch in f["children"]:
+            if ch["tag"] == "action":
+                am = re.search(r'"([^"]+)"', ch["attrs"].get("name", ""))
+                actions.add(am.group(1) if am else "?")
+            else:
+                problems.append(f"BootReceiver filter has an unexpected {ch['tag']}")
+    if not actions or not actions <= BOOT_ACTIONS:
+        problems.append(f"BootReceiver must listen only to {sorted(BOOT_ACTIONS)}, found {sorted(actions)}")
+
+if sorted(exported) != ["app.mailwail.MainActivity", "app.mailwail.alarm.BootReceiver"]:
+    problems.append(f"exported components should be only MainActivity and BootReceiver, found {exported}")
 
 # 3. Network and code-loading APIs anywhere in the compiled code
 dex = run(tool("dexdump"), "-d", APK)
@@ -136,5 +157,6 @@ if problems:
     print("\nAPK check FAILED:")
     print("\n".join("  " + p for p in problems))
     sys.exit(1)
-print("\nAPK check passed: no INTERNET permission, only allowed permissions, only MainActivity exported,"
+print("\nAPK check passed: no INTERNET permission, only allowed permissions, only MainActivity and the"
+      " restart receiver exported (system broadcasts only),"
       " backup off, not debuggable, and no network or code-loading calls in the compiled code.")

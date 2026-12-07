@@ -53,8 +53,10 @@ for path in SOURCES:
         stripped = line.strip()
         for pattern, why in FORBIDDEN:
             if re.search(pattern, line):
-                # MainActivity is the one exported component; the APK check pins that.
-                if why.startswith("exported") and rel.name == "AndroidManifest.xml" and ".MainActivity" in text.splitlines()[n - 2] + line:
+                # MainActivity and the restart receiver are the only exported components;
+                # the APK check pins both, and the receiver's system-only broadcasts.
+                if why.startswith("exported") and rel.name == "AndroidManifest.xml" and any(
+                        c in text.splitlines()[n - 2] + line for c in (".MainActivity", ".alarm.BootReceiver")):
                     continue
                 problems.append(f"{rel}:{n}: {why}: {stripped[:120]}")
         for url in URL_RE.findall(line):
