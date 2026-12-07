@@ -89,13 +89,6 @@
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:exported="false" />
-
-        <!--
-          Remove AndroidX's profile installer receiver: it is exported, and
-          MailWail keeps no exported component except its launcher screen.
-        -->
-        <receiver
-            android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />
     </application>
 </manifest>
