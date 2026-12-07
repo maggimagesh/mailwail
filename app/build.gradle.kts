@@ -124,7 +124,7 @@ dependencies {
 // its own retries and cache), and the tests run offline from that copy.
 val robolectricAndroid: Configuration by configurations.creating { isTransitive = false }
 dependencies {
-    robolectricAndroid("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricAndroid("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // Android 15, the target SDK
 }
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
 val copyRobolectricJars by tasks.registering(Copy::class) {
@@ -136,5 +136,4 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
-    doFirst { println("Robolectric jars: " + robolectricJarDir.get().asFile.listFiles()?.joinToString { it.name }) }
 }
