@@ -168,11 +168,22 @@ object Phone {
     fun find(text: String, timeoutMs: Long = 20_000): UiObject2 =
         device.wait(Until.findObject(By.text(text)), timeoutMs / 2).also { if (it == null) dismissSystemDialogs() }
             ?: device.wait(Until.findObject(By.text(text)), timeoutMs / 2)
-            ?: throw AssertionError("'$text' did not show on screen. ${describe()} ${screen()}")
+            ?: throw AssertionError("'$text' did not show on screen. ${describe()} ${screen()} ${screenshot()}")
 
     fun findStartingWith(prefix: String, timeoutMs: Long = 20_000): UiObject2 =
         device.wait(Until.findObject(By.textStartsWith(prefix)), timeoutMs)
             ?: throw AssertionError("Text starting '$prefix' did not show on screen. ${describe()} ${screen()}")
+
+    /** A small picture of the screen as text, so a failure in CI can be seen without downloading files. */
+    fun screenshot(): String = try {
+        val full = inst.uiAutomation.takeScreenshot() ?: return "(no screenshot)"
+        val small = android.graphics.Bitmap.createScaledBitmap(full, 270, full.height * 270 / full.width, true)
+        val out = java.io.ByteArrayOutputStream()
+        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, out)
+        "SCREENSHOT_JPEG_BASE64[" + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP) + "]"
+    } catch (e: Exception) {
+        "(no screenshot: $e)"
+    }
 
     /** What is on screen now, for failure messages: the top activity and every text shown. */
     fun screen(): String {
