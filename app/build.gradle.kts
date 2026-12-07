@@ -118,3 +118,21 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.0.21")
 }
+
+// Robolectric normally downloads Android's framework jar itself while the tests
+// run, and that download can fail on CI. Gradle fetches it here instead (with
+// its own retries and cache), and the tests run offline from that copy.
+val robolectricAndroid: Configuration by configurations.creating { isTransitive = false }
+dependencies {
+    robolectricAndroid("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+}
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricAndroid)
+    into(robolectricJarDir)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+}
