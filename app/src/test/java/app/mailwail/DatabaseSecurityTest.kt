@@ -93,7 +93,7 @@ class DatabaseSecurityTest {
         db.addHistory(1L, "rule", "Doom‮sday​ booking\n\nnow", "a\u0007b", false)
         val row = db.history().single()
         assertEquals("Doomsday booking now", row.subject)
-        assertEquals("ab", row.sender)
+        assertEquals("a b", row.sender, "control characters become a plain space")
     }
 
     @Test fun clearHistoryEmptiesIt() {
