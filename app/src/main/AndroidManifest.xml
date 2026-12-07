@@ -89,6 +89,5 @@
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:exported="false" />
-            tools:node="remove" />
     </application>
 </manifest>
