@@ -135,4 +135,6 @@ tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    doFirst { println("Robolectric jars: " + robolectricJarDir.get().asFile.listFiles()?.joinToString { it.name }) }
 }
