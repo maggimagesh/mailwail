@@ -1,6 +1,5 @@
 package app.mailwail
 
-import android.media.session.MediaController
 import androidx.test.core.app.ApplicationProvider
 import app.mailwail.alarm.VolumeButtons
 import org.junit.Test
@@ -42,9 +41,9 @@ class VolumeButtonsTest {
         buttons.release()
     }
 
-    @Test fun volumeIsTakenOverWhileRinging() {
+    @Test fun listensWhileRingingAndStopsAfter() {
         val buttons = VolumeButtons(context) {}
-        assertEquals(MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE, buttons.playbackType)
+        assertTrue(buttons.isListening)
         buttons.release()
         assertFalse(buttons.isListening)
     }

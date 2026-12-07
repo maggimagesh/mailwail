@@ -45,8 +45,6 @@ class VolumeButtons(context: Context, private val onPress: () -> Unit) {
 
     val isListening: Boolean get() = !released && !pressed && session.isActive
 
-    internal val playbackType: Int get() = session.controller.playbackInfo?.playbackType ?: -1
-
     fun release() {
         if (released) return
         released = true
