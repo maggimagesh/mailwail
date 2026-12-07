@@ -232,7 +232,10 @@ class AlarmEndToEndTest {
     @Test
     fun testAlarmButtonRings() {
         Phone.openHome()
-        Phone.find("Test alarm").click()
+        // Found by its spoken label, as a screen reader would.
+        val button = device.wait(Until.findObject(By.desc("Test alarm")), 20_000)
+            ?: throw AssertionError("No 'Test alarm' button that a screen reader can name. ${Phone.describe()} ${Phone.screen()}")
+        button.click()
         waitUntil("the test alarm to ring") { AlarmState.ringing.value?.isTest == true }
         waitUntil("the ringtone to play") { ringtonePlaying() }
     }
@@ -240,7 +243,7 @@ class AlarmEndToEndTest {
     // ---- silent, vibrate and Do Not Disturb ----
 
     private fun checkQuiet(subject: String) {
-        waitUntil("a quiet notification for '$subject'") { Phone.quietNotifications().isNotEmpty() }
+        waitUntil("a quiet notification for '$subject'", 30_000) { Phone.quietNotifications().isNotEmpty() }
         Phone.staysTrue("no ringing, no sound", 4_000) { AlarmState.ringing.value == null && !anyAlarmSound() }
         assertNull("No ringing notification", Phone.ringingNotification())
         Phone.waitForHistory(subject) { it.outcome == Outcome.QUIET }

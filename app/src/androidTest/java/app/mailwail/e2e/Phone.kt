@@ -78,7 +78,7 @@ object Phone {
             Thread.sleep(200)
         }
         if (check()) return
-        throw AssertionError("Timed out after ${timeoutMs / 1000}s waiting for: $what. ${describe()} ${screen()}")
+        throw AssertionError("Timed out after ${timeoutMs / 1000}s waiting for: $what. ${describe()} ${screen()} ${recentLog()}")
     }
 
     /** True for the whole period: used to show that something does NOT happen. */
@@ -94,7 +94,8 @@ object Phone {
         "ringing=${AlarmState.ringing.value?.subject} snoozedUntil=${AlarmState.snoozedUntil.value} " +
             "players=${playerUsages()} ringer=${audio.ringerMode} filter=${nm.currentInterruptionFilter} " +
             "notifications=${ours().map { "${it.id}/${it.notification.channelId}" }} " +
-            "listener=${app.mailwail.listen.MailAlertListener.connected.value}"
+            "listener=${app.mailwail.listen.MailAlertListener.connected.value} " +
+            "history=${repo.history.value.take(3).map { "${it.subject}:${it.outcome}" }}"
 
     /** Usages of the sounds playing on the phone now (AudioAttributes.USAGE_*). */
     fun playerUsages(): List<Int> = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
@@ -174,6 +175,11 @@ object Phone {
         device.wait(Until.findObject(By.textStartsWith(prefix)), timeoutMs)
             ?: throw AssertionError("Text starting '$prefix' did not show on screen. ${describe()} ${screen()}")
 
+    /** MailWail's recent lines in Android's log, and any refusal to start its alarm service. */
+    fun recentLog(): String = shell("logcat -d -t 400").lines()
+        .filter { l -> listOf("mailwail", "MailWail", "ForegroundService", "AlarmService", "MailAlertListener").any { it in l } }
+        .takeLast(25).joinToString(" || ", prefix = "LOG[", postfix = "]")
+
     /** A small picture of the screen as text, so a failure in CI can be seen without downloading files. */
     fun screenshot(): String = try {
         val full = inst.uiAutomation.takeScreenshot() ?: return "(no screenshot)"
@@ -198,8 +204,9 @@ object Phone {
         // Every MailWail node, to see what a person would see.
         val nodes = Regex("""<node [^>]*package="app\.mailwail"[^>]*>""").findAll(xml).map { m ->
             fun attr(n: String) = Regex("""$n="([^"]*)"""").find(m.value)?.groupValues?.get(1).orEmpty()
-            "${attr("class").substringAfterLast('.')}[${attr("text")}|${attr("content-desc")}]${attr("bounds")}"
-        }.filter { "[|]" !in it }.take(40).toList()
+            "${attr("class").substringAfterLast('.')}[${attr("text")}|${attr("content-desc")}]" +
+                (if (attr("clickable") == "true") "(click)" else "") + attr("bounds")
+        }.take(60).toList()
         return "screenOn=${device.isScreenOn} fullScreenAllowed=${nm.canUseFullScreenIntent()} top=[$top] " +
             "texts=${texts.take(40)} descs=$descs mailwailNodes=$nodes"
     }

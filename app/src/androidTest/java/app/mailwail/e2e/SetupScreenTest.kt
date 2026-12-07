@@ -38,10 +38,18 @@ internal object SetupScreen {
 
     /** Taps the Allow button on the same row as [title]. */
     fun allowFor(title: String) {
-        val row = Phone.find(title)
-        val allows = device.wait(Until.findObjects(By.text("Allow")), 5_000)
-        assertTrue("An Allow button shows for '$title'", !allows.isNullOrEmpty())
-        allows!!.minByOrNull { kotlin.math.abs(it.visibleCenter.y - row.visibleCenter.y) }!!.click()
+        repeat(3) { attempt ->
+            device.waitForIdle(3_000)
+            try {
+                val row = Phone.find(title)
+                val allows = device.wait(Until.findObjects(By.text("Allow")), 5_000)
+                assertTrue("An Allow button shows for '$title'", !allows.isNullOrEmpty())
+                allows!!.minByOrNull { kotlin.math.abs(it.visibleCenter.y - row.visibleCenter.y) }!!.click()
+                return
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                if (attempt == 2) throw e // the screen was still moving; look again
+            }
+        }
     }
 }
 

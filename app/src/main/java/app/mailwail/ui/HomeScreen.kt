@@ -44,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -171,7 +173,8 @@ fun HomeScreen(repo: Repository, setup: SetupStatus, modifier: Modifier, onFixSe
 
         ExtendedFloatingActionButton(
             onClick = { AlarmController.ringTest(context) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            // Named for screen readers: the emulator tests found no name on this button.
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = "Test alarm" },
             containerColor = MW.Yellow, contentColor = MW.OnYellow,
             icon = { Icon(Icons.Rounded.Alarm, contentDescription = null) },
             text = { Text("Test alarm", fontWeight = FontWeight.SemiBold) },
