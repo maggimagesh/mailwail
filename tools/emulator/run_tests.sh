@@ -53,6 +53,8 @@ wait_for_boot
 adb shell getprop ro.build.version.release
 adb shell getprop ro.build.version.sdk
 adb shell settings put system screen_off_timeout 1800000
+# The slow emulator can make its own launcher "not respond"; keep that dialog from covering the app.
+adb shell settings put global hide_error_dialogs 1
 screen_awake
 
 step "Install"

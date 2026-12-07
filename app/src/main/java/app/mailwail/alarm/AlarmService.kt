@@ -357,7 +357,9 @@ class AlarmService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setSilent(true)
+            // No setSilent here: it files the notification in a "silent" group whose alert rule makes
+            // Android skip the ringing screen and the banner. The alarm channel has no sound of its own.
+            .setOnlyAlertOnce(true)
             .setColor(0xFF00B5EF.toInt())
             .setFullScreenIntent(full, true)
             .setContentIntent(full)

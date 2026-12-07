@@ -48,7 +48,10 @@ class AlarmEndToEndTest {
         waitForRinging(subject)
         waitUntil("the ringtone to play") { ringtonePlaying() }
         assertFalse("It must not use the Alarm volume when 'Ring even on silent' is off", alarmSoundPlaying())
-        assertNotNull("The alarm notification with Stop shows", Phone.ringingNotification())
+        val n = Phone.ringingNotification()?.notification
+        assertNotNull("The alarm notification with Stop shows", n)
+        assertNotNull("It can open the ringing screen", n!!.fullScreenIntent)
+        assertNull("Not in a group that stops Android showing the ringing screen", n.group)
         assertEquals("Ring volume untouched", ringBefore, audio.getStreamVolume(AudioManager.STREAM_RING))
         assertEquals("Alarm volume untouched", alarmBefore, audio.getStreamVolume(AudioManager.STREAM_ALARM))
         Phone.waitForHistory(subject) { it.outcome == Outcome.RINGING && it.sender == "Ticket desk" && !it.isTest }

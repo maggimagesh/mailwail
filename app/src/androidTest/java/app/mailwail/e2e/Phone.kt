@@ -146,12 +146,28 @@ object Phone {
 
     /** Opens MailWail fresh (new task), so it shows the screen its settings call for. */
     fun openHome() {
+        dismissSystemDialogs()
         shell("am start -W -n $PKG/.MainActivity -f 0x10008000")
         device.wait(Until.hasObject(By.pkg(PKG).depth(0)), 10_000)
+        dismissSystemDialogs()
+    }
+
+    /**
+     * The emulator is slow, so Android sometimes says its own launcher "isn't responding".
+     * Tap Wait, as a person would, so the dialog does not hide MailWail.
+     */
+    fun dismissSystemDialogs() {
+        repeat(3) {
+            val wait = device.findObject(By.pkg("android").text("Wait")) ?: return
+            log("Closing a system 'isn't responding' dialog")
+            wait.click()
+            device.waitForIdle(2_000)
+        }
     }
 
     fun find(text: String, timeoutMs: Long = 20_000): UiObject2 =
-        device.wait(Until.findObject(By.text(text)), timeoutMs)
+        device.wait(Until.findObject(By.text(text)), timeoutMs / 2).also { if (it == null) dismissSystemDialogs() }
+            ?: device.wait(Until.findObject(By.text(text)), timeoutMs / 2)
             ?: throw AssertionError("'$text' did not show on screen. ${describe()} ${screen()}")
 
     fun findStartingWith(prefix: String, timeoutMs: Long = 20_000): UiObject2 =
@@ -168,8 +184,13 @@ object Phone {
         val texts = Regex("""text="([^"]+)"[^>]*?package="([^"]+)"""").findAll(xml)
             .map { "${it.groupValues[2].substringAfterLast('.')}:${it.groupValues[1]}" }.toList()
         val descs = Regex("""content-desc="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.take(15).toList()
+        // Every MailWail node, to see what a person would see.
+        val nodes = Regex("""<node [^>]*package="app\.mailwail"[^>]*>""").findAll(xml).map { m ->
+            fun attr(n: String) = Regex("""$n="([^"]*)"""").find(m.value)?.groupValues?.get(1).orEmpty()
+            "${attr("class").substringAfterLast('.')}[${attr("text")}|${attr("content-desc")}]${attr("bounds")}"
+        }.filter { "[|]" !in it }.take(40).toList()
         return "screenOn=${device.isScreenOn} fullScreenAllowed=${nm.canUseFullScreenIntent()} top=[$top] " +
-            "texts=${texts.take(40)} descs=$descs"
+            "texts=${texts.take(40)} descs=$descs mailwailNodes=$nodes"
     }
 
     /** Opens the notification shade and returns the button labelled [label] on one of MailWail's notifications. */
