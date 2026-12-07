@@ -106,7 +106,7 @@ fun RulesScreen(repo: Repository, modifier: Modifier) {
 @Composable
 private fun RuleCard(rule: Rule, onChange: (Rule) -> Unit, onDelete: () -> Unit) {
     var newWord by remember(rule.id) { mutableStateOf("") }
-    var trySubject by remember(rule.id) { mutableStateOf("Doomsday bookings open at Rakki for 17 Dec") }
+    var trySubject by remember(rule.id) { mutableStateOf("Show Name bookings open at Venue Name") }
     var renaming by remember(rule.id) { mutableStateOf(false) }
 
     MwCard {

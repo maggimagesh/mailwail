@@ -35,7 +35,7 @@ class RepositoryTest {
     }
 
     @Test fun recordAlarmReturnsRowAndShowsInHistory() {
-        val id = repo.recordAlarm(System.currentTimeMillis(), "Doomsday booking", "Doomsday booking open", "PVR", false)
+        val id = repo.recordAlarm(System.currentTimeMillis(), "Example booking", "Example booking open", "Venue A", false)
         assertTrue(id > 0)
         assertTrue(repo.history.value.any { it.id == id })
     }

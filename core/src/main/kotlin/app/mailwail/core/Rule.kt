@@ -4,7 +4,7 @@ enum class MatchMode { ALL, ANY }
 
 enum class Field { SUBJECT, PREVIEW, SENDER }
 
-/** One alarm rule, for example the words "doomsday" and "booking". */
+/** One alarm rule, for example the words "booking" and "open". */
 data class Rule(
     val id: Long,
     val name: String,
@@ -23,8 +23,8 @@ data class Rule(
 
         fun default(id: Long = 1L) = Rule(
             id = id,
-            name = "Doomsday booking",
-            words = listOf("doomsday", "booking"),
+            name = "Booking open",
+            words = listOf("booking", "open"),
             mode = MatchMode.ALL,
             fields = setOf(Field.SUBJECT, Field.PREVIEW),
             enabled = true,
@@ -62,4 +62,21 @@ object RuleInput {
 
     fun storedMode(stored: String?): MatchMode =
         MatchMode.entries.firstOrNull { it.name == stored } ?: MatchMode.ALL
+}
+
+/** The subject to send yourself for the real mail test. */
+object TestMail {
+    const val FALLBACK_SUBJECT = "Booking open test"
+
+    /**
+     * Builds a subject from the first rule that is on and looks at subjects, so
+     * the test mail always fits the person's own words. Gmail shows the subject
+     * in its alert, which is why a rule that only reads previews is skipped.
+     */
+    fun subjectFor(rules: List<Rule>): String {
+        val rule = rules.firstOrNull { it.isUsable && Field.SUBJECT in it.fields } ?: return FALLBACK_SUBJECT
+        val words = if (rule.mode == MatchMode.ALL) rule.words else rule.words.take(1)
+        val text = words.joinToString(" ").replaceFirstChar { it.uppercaseChar() }
+        return "$text test"
+    }
 }

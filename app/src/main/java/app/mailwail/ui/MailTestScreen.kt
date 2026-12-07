@@ -41,17 +41,18 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.mailwail.core.TestMail
 import app.mailwail.data.Repository
 import app.mailwail.data.TestStage
 import app.mailwail.system.Step
 import kotlinx.coroutines.delay
 
-const val TEST_SUBJECT = "Doomsday booking test"
-
 @Composable
 fun MailTestScreen(repo: Repository, setup: SetupStatus, onBack: () -> Unit, onFixSetup: () -> Unit) {
     val test by repo.mailTest.collectAsState()
     val settings by repo.settings.collectAsState()
+    val rules by repo.rules.collectAsState()
+    val testSubject = TestMail.subjectFor(rules)
     val clipboard = LocalClipboardManager.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(test.stage) {
@@ -104,7 +105,7 @@ fun MailTestScreen(repo: Repository, setup: SetupStatus, onBack: () -> Unit, onF
                 if (test.sawUnmatched) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "A Gmail alert arrived, but its subject didn't fit your rules. Use the subject \"$TEST_SUBJECT\" exactly.",
+                        "A Gmail alert arrived, but its subject didn't fit your rules. Use the subject \"$testSubject\" exactly.",
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else if (waitedLong && test.alertsSeen == 0) {
@@ -121,8 +122,8 @@ fun MailTestScreen(repo: Repository, setup: SetupStatus, onBack: () -> Unit, onF
                             .padding(start = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(TEST_SUBJECT, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(TEST_SUBJECT)) }) {
+                        Text(testSubject, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { clipboard.setText(AnnotatedString(testSubject)) }) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy subject")
                         }
                     }

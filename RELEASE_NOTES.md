@@ -1,8 +1,9 @@
-MailWail rings a loud alarm when a Gmail alert mentions your words (default: "doomsday booking"), even at midnight, on silent and on the lock screen.
+MailWail rings a loud alarm when a Gmail alert contains your words, even at midnight, on silent and on the lock screen. It starts with one rule, "Booking open"; set your own words in the Rules tab.
 
 **Install**
-1. Download `MailWail-*.apk` below on your Android phone and open it. Allow installing from your browser or Files app if asked.
-2. Open MailWail and follow "Let's make it loud". If Android says "Restricted setting" when you turn on "Hear your Gmail": open App info, tap ⋮, choose "Allow restricted settings", then try again.
-3. Run the real mail test to hear it ring.
+1. Uninstall any older MailWail first (builds are signed with a test key for now).
+2. Download `MailWail-*.apk` below on your Android phone and open it. Allow installing from your browser or Files app if asked.
+3. Open MailWail and follow "Let's make it loud". If Android says "Restricted setting" when you turn on "Hear your Gmail": open App info, tap ⋮, choose "Allow restricted settings", then try again.
+4. Run the real mail test (Settings → Real mail test) to hear it ring.
 
 Every build passed: the logic and app tests, Android lint security checks, a source scan, an APK permission check (no internet permission), an osv.dev dependency check and a MobSF scan.

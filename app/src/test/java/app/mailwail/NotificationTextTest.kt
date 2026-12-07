@@ -26,20 +26,20 @@ class NotificationTextTest {
 
     @Test fun readsTitleTextAndBigText() {
         val n = build {
-            setContentTitle("BookMyShow")
-            setContentText("Doomsday booking open")
-            style = Notification.BigTextStyle().bigText("Doomsday booking open\nBook now for 17 Dec")
+            setContentTitle("Tickets App")
+            setContentText("Example booking open")
+            style = Notification.BigTextStyle().bigText("Example booking open\nBook now for 1 Jan")
         }
         val f = assertNotNull(NotificationText.from(gmail, n))
-        assertEquals("BookMyShow", f.title)
-        assertEquals("Doomsday booking open", f.text)
-        assertTrue(f.bigText!!.contains("17 Dec"))
+        assertEquals("Tickets App", f.title)
+        assertEquals("Example booking open", f.text)
+        assertTrue(f.bigText!!.contains("1 Jan"))
     }
 
     @Test fun readsInboxLines() {
         val n = build {
             setContentTitle("2 new messages")
-            style = Notification.InboxStyle().addLine("Alice   Lunch").addLine("PVR   Doomsday booking open")
+            style = Notification.InboxStyle().addLine("Alice   Lunch").addLine("Venue A   Example booking open")
         }
         val f = assertNotNull(NotificationText.from(gmail, n))
         assertEquals(2, f.textLines.size)
@@ -61,9 +61,9 @@ class NotificationTextTest {
     }
 
     @Test fun gmailAlertRingsAndOtherAppsDoNot() {
-        val n = build { setContentTitle("PVR"); setContentText("Doomsday booking is open") }
+        val n = build { setContentTitle("Venue A"); setContentText("Example booking is open") }
         val decider = AlarmDecider()
-        val rules = listOf(Rule.default())
+        val rules = listOf(Rule(1L, "Example booking", listOf("example", "booking")))
         assertIs<Decision.Ring>(decider.decide(NotificationText.from(gmail, n)!!, rules, true, 1_000L))
         assertIs<Decision.Ignored>(AlarmDecider().decide(NotificationText.from("com.evil.fake.gm", n)!!, rules, true, 1_000L))
     }

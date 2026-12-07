@@ -39,7 +39,7 @@ class DatabaseSecurityTest {
     @Test fun defaultRuleIsSeeded() {
         val rules = db.rules()
         assertEquals(1, rules.size)
-        assertEquals(listOf("doomsday", "booking"), rules[0].words)
+        assertEquals(listOf("booking", "open"), rules[0].words)
     }
 
     @Test fun historyStoresInjectionTextLiterallyAndTablesSurvive() {
@@ -90,9 +90,9 @@ class DatabaseSecurityTest {
     }
 
     @Test fun storedTextIsCleanedOfHiddenCharacters() {
-        db.addHistory(1L, "rule", "Doom‮sday​ booking\n\nnow", "a\u0007b", false)
+        db.addHistory(1L, "rule", "Exa‮mple​ booking\n\nnow", "a\u0007b", false)
         val row = db.history().single()
-        assertEquals("Doomsday booking now", row.subject)
+        assertEquals("Example booking now", row.subject)
         assertEquals("a b", row.sender, "control characters become a plain space")
     }
 

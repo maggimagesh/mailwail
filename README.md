@@ -1,28 +1,50 @@
 # MailWail
 
-An Android app that rings a loud alarm when a Gmail alert mentions the words you pick (by default **doomsday booking**). It rings at midnight, on silent, through Do Not Disturb and over the lock screen.
+An Android app that rings a loud alarm when a Gmail alert contains the words you choose. It rings at midnight, on silent, through Do Not Disturb and over the lock screen, so you never miss the mail you are waiting for.
 
-## How it works
-MailWail reads Gmail's notifications on the phone (Android's notification access). When a subject or preview matches one of your rules, it rings with Android's alarm sound channel until you tap Stop or Snooze.
+Out of the box it has one rule, **Booking open**, which rings for a mail such as "Show Name bookings open at Venue Name". Change it to anything you like.
+
+## Install
+1. On your Android phone, open this repository's **Releases**, download the latest `MailWail-*.apk` and open it. Allow installs from your browser or Files app if Android asks.
+2. If you have an older MailWail installed, uninstall it first. Builds are signed with a test key for now, so Android won't install a new one over an old one.
+3. Open MailWail and work through **Let's make it loud**. Tap **Allow** on each switch, turn it on in the screen Android opens, then come back.
+4. If Android says **Restricted setting** when you turn on "Hear your Gmail": open App info, tap ⋮ at the top right, choose **Allow restricted settings**, then turn it on again.
+5. Also make sure Gmail itself shows notifications: in Gmail, Settings → your account → Notifications → **All**.
+
+## Set your own keywords
+1. Open the **Rules** tab.
+2. Change the **Booking open** rule, or tap **New rule**. The pencil renames a rule; the bin deletes it.
+3. Type a word in **Add a word** (for example `concert`) and tap **+**. Add as many as you need; tap a word's ✕ to remove it.
+4. Under **Ring when the mail has**, choose **All words** (every word must appear) or **Any word** (one is enough).
+5. Under **Look in**, choose where to look: subject, preview or sender.
+6. Type a sample subject in **Try a subject line** to see straight away whether it would ring.
+7. Use the switch on a rule to turn it off without deleting it.
+
+Words match from the start of a word and ignore case, accents and punctuation, so `booking` also matches "Bookings" but not "rebooking".
+
+## Run the real mail test
+1. Open **Settings → Real mail test** (or the last step of setup).
+2. Send yourself a mail with the subject shown on screen. It is built from your first rule, for example "Booking open test". Tap the copy button to copy it.
+3. Tap **I've sent it, start waiting** and lock the phone.
+4. MailWail should ring within a minute of the mail arriving. If it doesn't, the screen tells you whether Gmail's alert reached MailWail and lists the fixes to try. Gmail sometimes stays quiet for mail you send to yourself, so sending from another address helps.
+
+**Test alarm** on Home rings straight away, without a mail, to check the sound and the lock screen.
 
 ## Privacy
 - No internet permission: the app cannot send anything anywhere.
 - Reads only notifications from Gmail (`com.google.android.gm` and Gmail Go).
 - Keeps only your rules, settings and 7 days of alarm history, in app-private storage with backup turned off.
-- The only links are the maker's GitHub and LinkedIn profiles in the footer, which open in the browser.
-
-## Install
-1. Download the latest `MailWail-*.apk` from this repository's Releases on the phone and open it.
-2. Follow the setup screen. If Android says **Restricted setting**: App info → ⋮ → **Allow restricted settings**, then turn on notification access again.
-3. Run **Real mail test**.
+- The only links are the maker's GitHub and LinkedIn profiles in the footer, which open in your browser.
 
 ## Build and checks
 Every push runs `.github/workflows/build.yml`:
-- `tools/security/scan_sources.py`: no networking, code loading, logging or string-built SQL in the source.
+- `tools/security/scan_sources.py`: no networking, code loading, logging or string-built SQL in the source, and no web addresses except the two profile links.
 - Core logic tests (`core/`) and app tests with Robolectric (`app/src/test`), including SQL-injection, ReDoS and link tests.
-- Android lint with security checks as errors.
-- `tools/security/check_apk.py`: permission allowlist, no INTERNET, only the launcher exported, backup off, no network APIs in the compiled code.
-- `tools/security/osv_check.py`: every shipped library checked on osv.dev.
-- MobSF static scan.
+- Android lint, with security checks treated as errors.
+- `tools/security/check_apk.py`: permission allowlist, no INTERNET, only the launcher screen exported, backup off, no network calls in the compiled code.
+- `tools/security/osv_check.py`: every library shipped in the app checked against osv.dev.
+- A MobSF static scan.
+
+A passing build on `main` publishes the APK as a GitHub release.
 
 Made by Magesh · [GitHub](https://github.com/maggimagesh) · [LinkedIn](https://www.linkedin.com/in/magesh-kumar-a-t-35782b184/)
