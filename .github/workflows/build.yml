@@ -5,13 +5,20 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Which number to raise (patch = bug fix)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: read
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # Runs on main queue one after another, so each one sees the tag the last one made.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -26,6 +33,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick the version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python3 tools/version.py --self-test
+          python3 tools/version.py >> "$GITHUB_ENV"
+          python3 tools/version.py
 
       - uses: gradle/actions/wrapper-validation@v4
 
@@ -73,7 +90,7 @@ jobs:
       - name: Name the APK
         id: version
         run: |
-          V="1.0.${GITHUB_RUN_NUMBER}"
+          V="$VERSION_NAME"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/MailWail-$V.apk"
           (cd dist && sha256sum "MailWail-$V.apk" > "MailWail-$V.apk.sha256")
@@ -123,7 +140,7 @@ jobs:
   release:
     name: Publish release
     needs: [build, mobsf]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

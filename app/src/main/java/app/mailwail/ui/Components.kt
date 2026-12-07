@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mailwail.R
+import app.mailwail.system.AppVersion
 import app.mailwail.system.ProfileLinks
 import java.text.DateFormat
 import java.util.Date
@@ -116,6 +118,10 @@ fun Footer(modifier: Modifier = Modifier) {
             }
         }
         Text("Links open in your browser", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val version = remember { AppVersion.label(context) }
+        if (version.isNotEmpty()) {
+            Text(version, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

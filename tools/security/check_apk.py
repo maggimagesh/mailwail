@@ -121,6 +121,17 @@ for pattern in NETWORK_APIS:
     for h in hits[:5]:
         problems.append(f"compiled code references {h}")
 
+# The version CI picked (tools/version.py) must be the one inside the APK.
+badging = run(tool("aapt2"), "dump", "badging", APK)
+m = re.search(r"versionCode='(\d+)' versionName='([^']*)'", badging)
+want_code, want_name = os.environ.get("VERSION_CODE"), os.environ.get("VERSION_NAME")
+if not m:
+    problems.append("could not read the APK's version")
+elif want_code and (m.group(1), m.group(2)) != (want_code, want_name):
+    problems.append(f"APK version is {m.group(2)} ({m.group(1)}), expected {want_name} ({want_code})")
+else:
+    print(f"version: {m.group(2)} (code {m.group(1)})")
+
 if problems:
     print("\nAPK check FAILED:")
     print("\n".join("  " + p for p in problems))

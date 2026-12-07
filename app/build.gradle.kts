@@ -16,8 +16,10 @@ android {
         applicationId = "app.mailwail"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // CI sets these with tools/version.py: every push raises the patch number,
+        // [minor] or [major] in a commit message raises the others.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.0-local"
     }
 
     signingConfigs {

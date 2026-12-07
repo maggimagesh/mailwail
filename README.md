@@ -51,4 +51,14 @@ Every push runs `.github/workflows/build.yml`:
 
 A passing build on `main` publishes the APK as a GitHub release.
 
+## Version numbers
+Versions are `major.minor.patch`, and every build picks its own number with `tools/version.py`, so nobody edits it by hand:
+- **Every push** to `main` raises the last number, for bug fixes and small changes: 1.0.10 → 1.0.11.
+- **`[minor]`** anywhere in a commit message raises the middle number, for new features: 1.0.11 → 1.1.0.
+- **`[major]`** anywhere in a commit message raises the first number, for big changes: 1.1.0 → 2.0.0.
+- If a push has several commits, the biggest tag among them wins.
+- You can also open **Actions → Build, test and release → Run workflow** and pick patch, minor or major.
+
+The starting point is the highest release tag so far. Android's hidden version code is worked out from the version (major × 1,000,000 + minor × 1,000 + patch), so it always goes up and every new APK installs as an update. The version shows at the bottom of Home and Settings. Old releases are kept.
+
 Made by Magesh · [GitHub](https://github.com/maggimagesh) · [LinkedIn](https://www.linkedin.com/in/magesh-kumar-a-t-35782b184/)
