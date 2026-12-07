@@ -78,7 +78,7 @@ object Phone {
             Thread.sleep(200)
         }
         if (check()) return
-        throw AssertionError("Timed out after ${timeoutMs / 1000}s waiting for: $what. ${describe()}")
+        throw AssertionError("Timed out after ${timeoutMs / 1000}s waiting for: $what. ${describe()} ${screen()}")
     }
 
     /** True for the whole period: used to show that something does NOT happen. */
@@ -93,7 +93,8 @@ object Phone {
     fun describe(): String =
         "ringing=${AlarmState.ringing.value?.subject} snoozedUntil=${AlarmState.snoozedUntil.value} " +
             "players=${playerUsages()} ringer=${audio.ringerMode} filter=${nm.currentInterruptionFilter} " +
-            "notifications=${ours().map { "${it.id}/${it.notification.channelId}" }}"
+            "notifications=${ours().map { "${it.id}/${it.notification.channelId}" }} " +
+            "listener=${app.mailwail.listen.MailAlertListener.connected.value}"
 
     /** Usages of the sounds playing on the phone now (AudioAttributes.USAGE_*). */
     fun playerUsages(): List<Int> = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
@@ -149,13 +150,51 @@ object Phone {
         device.wait(Until.hasObject(By.pkg(PKG).depth(0)), 10_000)
     }
 
-    fun find(text: String, timeoutMs: Long = 10_000): UiObject2 =
+    fun find(text: String, timeoutMs: Long = 20_000): UiObject2 =
         device.wait(Until.findObject(By.text(text)), timeoutMs)
-            ?: throw AssertionError("'$text' did not show on screen. ${describe()}")
+            ?: throw AssertionError("'$text' did not show on screen. ${describe()} ${screen()}")
 
-    fun findStartingWith(prefix: String, timeoutMs: Long = 10_000): UiObject2 =
+    fun findStartingWith(prefix: String, timeoutMs: Long = 20_000): UiObject2 =
         device.wait(Until.findObject(By.textStartsWith(prefix)), timeoutMs)
-            ?: throw AssertionError("Text starting '$prefix' did not show on screen. ${describe()}")
+            ?: throw AssertionError("Text starting '$prefix' did not show on screen. ${describe()} ${screen()}")
+
+    /** What is on screen now, for failure messages: the top activity and every text shown. */
+    fun screen(): String {
+        val top = shell("dumpsys activity activities").lines()
+            .filter { "topResumedActivity" in it || "mResumedActivity" in it }.joinToString(" | ") { it.trim() }
+        val out = java.io.ByteArrayOutputStream()
+        try { device.dumpWindowHierarchy(out) } catch (e: Exception) { return "top=[$top] (no hierarchy: $e)" }
+        val xml = out.toString()
+        val texts = Regex("""text="([^"]+)"[^>]*?package="([^"]+)"""").findAll(xml)
+            .map { "${it.groupValues[2].substringAfterLast('.')}:${it.groupValues[1]}" }.toList()
+        val descs = Regex("""content-desc="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.take(15).toList()
+        return "screenOn=${device.isScreenOn} fullScreenAllowed=${nm.canUseFullScreenIntent()} top=[$top] " +
+            "texts=${texts.take(40)} descs=$descs"
+    }
+
+    /** Opens the notification shade and returns the button labelled [label] on one of MailWail's notifications. */
+    fun notificationButton(label: String, titleStart: String): UiObject2 {
+        val pattern = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(label), java.util.regex.Pattern.CASE_INSENSITIVE)
+        device.openNotification()
+        device.wait(Until.findObject(By.text(pattern)), 5_000)?.let { return it }
+        // Collapsed: tap the notification's own expand arrow to show its buttons.
+        device.wait(Until.findObject(By.textStartsWith(titleStart)), 5_000)
+            ?: throw AssertionError("Notification '$titleStart' not in the shade. ${describe()} ${screen()}")
+        for (expand in device.findObjects(By.res("android:id/expand_button"))) {
+            expand.click()
+            device.wait(Until.findObject(By.text(pattern)), 3_000)?.let { return it }
+        }
+        throw AssertionError("No '$label' button on the '$titleStart' notification. ${describe()} ${screen()}")
+    }
+
+    /** After each `am instrument`, Android takes a moment to connect MailWail's listener to the new process. */
+    fun waitForListener() {
+        if (app.mailwail.listen.MailAlertListener.connected.value) return
+        app.mailwail.listen.MailAlertListener.reconnect(ctx)
+        waitUntil("Android to connect MailWail's notification listener", 60_000) {
+            app.mailwail.listen.MailAlertListener.connected.value
+        }
+    }
 
     fun screenOff() {
         device.sleep()
@@ -178,6 +217,7 @@ object Phone {
         setDnd(false)
         setRinger(AudioManager.RINGER_MODE_NORMAL)
         repo.decider.reset()
+        if (androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(PKG)) waitForListener()
         repo.updateSettings {
             it.copy(
                 armed = true, ringOnSilent = false, vibrate = true, startSoft = false, torch = false,

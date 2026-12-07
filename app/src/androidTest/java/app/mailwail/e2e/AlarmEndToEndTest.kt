@@ -97,15 +97,8 @@ class AlarmEndToEndTest {
         gmail("Ticket desk", subject)
         waitForRinging(subject)
 
-        device.openNotification()
-        val stop = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("stop", java.util.regex.Pattern.CASE_INSENSITIVE))), 5_000)
-            ?: run {
-                // The alarm notification may show collapsed: expand it to reach its buttons.
-                device.wait(Until.findObject(By.textStartsWith("Booking open!")), 5_000)?.swipe(androidx.test.uiautomator.Direction.DOWN, 1f)
-                device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("stop", java.util.regex.Pattern.CASE_INSENSITIVE))), 5_000)
-            }
-        assertNotNull("Stop button on the alarm notification", stop)
-        stop!!.click()
+        Phone.notificationButton("Stop", "Booking open!").click()
+
 
         waitUntil("the alarm to stop") { AlarmState.ringing.value == null && !anyAlarmSound() }
         assertNull(Phone.ringingNotification())
@@ -123,7 +116,7 @@ class AlarmEndToEndTest {
 
         waitForRinging(subject)
         val stop = device.wait(Until.findObject(By.pkg(Phone.PKG).text("Stop")), 15_000)
-        assertNotNull("The ringing screen turns the screen on and shows Stop", stop)
+        assertNotNull("The ringing screen turns the screen on and shows Stop. ${Phone.describe()} ${Phone.screen()}", stop)
         assertTrue("Screen turned on", device.isScreenOn)
         stop!!.click()
         waitUntil("the alarm to stop") { AlarmState.ringing.value == null && !anyAlarmSound() }
@@ -136,7 +129,7 @@ class AlarmEndToEndTest {
         gmail("Ticket desk", subject)
         waitForRinging(subject)
         device.wait(Until.findObject(By.pkg(Phone.PKG).text("Stop")), 15_000)
-            ?: throw AssertionError("Ringing screen did not show. ${Phone.describe()}")
+            ?: throw AssertionError("Ringing screen did not show. ${Phone.describe()} ${Phone.screen()}")
         val ringBefore = audio.getStreamVolume(AudioManager.STREAM_RING)
 
         device.pressKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN)
@@ -183,7 +176,7 @@ class AlarmEndToEndTest {
         gmail("Ticket desk", subject)
         waitForRinging(subject)
         val snooze = device.wait(Until.findObject(By.pkg(Phone.PKG).text("Snooze 1 min")), 15_000)
-            ?: throw AssertionError("Snooze button did not show. ${Phone.describe()}")
+            ?: throw AssertionError("Snooze button did not show. ${Phone.describe()} ${Phone.screen()}")
         snooze.click()
         checkSnoozedThenRingsAgain(subject)
     }
@@ -225,14 +218,8 @@ class AlarmEndToEndTest {
         Phone.inst.runOnMainSync { app.mailwail.alarm.AlarmController.snooze(Phone.ctx) }
         waitUntil("the snooze notification") { Phone.snoozedNotification() != null }
 
-        device.openNotification()
-        val stop = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("stop alarm", java.util.regex.Pattern.CASE_INSENSITIVE))), 5_000)
-            ?: run {
-                device.wait(Until.findObject(By.textStartsWith("Snoozed until")), 5_000)?.swipe(androidx.test.uiautomator.Direction.DOWN, 1f)
-                device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("stop alarm", java.util.regex.Pattern.CASE_INSENSITIVE))), 5_000)
-            }
-        assertNotNull("Stop alarm button on the snooze notification", stop)
-        stop!!.click()
+        Phone.notificationButton("Stop alarm", "Snoozed until").click()
+
 
         waitUntil("the snooze to end") { SnoozeStore.load(Phone.ctx) == null && Phone.snoozedNotification() == null }
         assertNull(Phone.scheduledRing())
