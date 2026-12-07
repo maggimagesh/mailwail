@@ -4,6 +4,10 @@ It follows your phone's sound settings: it plays at the Ring volume, and stays q
 
 Press a volume button to silence a ringing alarm: it rings again after the time set in Settings → Ring again after (5 minutes by default) until you tap Stop.
 
+**Fixed in 2.0.3**
+- A matching mail now shows the full ringing screen over the lock screen and the pop-up banner again. Before, only the sound played.
+- The Test alarm button on Home now has a name screen readers can read out.
+
 **Fixed in 2.0.2**
 - On silent, vibrate (with Vibrate off) or Do Not Disturb, a matching mail now shows a quiet notification only. The ringing screen no longer lights up, and the volume buttons keep working.
 - If the phone cuts MailWail off from Gmail alerts, it asks to reconnect, and Home shows it with a tap to reconnect.
@@ -21,4 +25,4 @@ The version shows at the bottom of Home and Settings. Every push raises the last
 3. Open MailWail and follow "Let's make it loud". If Android says "Restricted setting" when you turn on "Hear your Gmail": open App info, tap ⋮, choose "Allow restricted settings", then try again.
 4. Run the real mail test (Settings → Real mail test) to hear it ring.
 
-Every build passed: the logic and app tests, Android lint security checks, a source scan, an APK permission check (no internet permission), an osv.dev dependency check and a MobSF scan.
+Every build passed: the logic and app tests, Android lint security checks, a source scan, an APK permission check (no internet permission), an osv.dev dependency check, a MobSF scan, and 23 tests on an Android 15 emulator: setup, ringing at the Ring volume, Stop, the volume button, snooze, silent, vibrate, Do Not Disturb, Ring even on silent, and a snooze surviving a restart.
