@@ -2,7 +2,7 @@ MailWail rings a loud alarm when a Gmail alert contains your words, even at midn
 
 Press a volume button to silence a ringing alarm: it rings again after the time set in Settings → Ring again after (5 minutes by default) until you tap Stop.
 
-The version now shows at the bottom of Home and Settings. Every push raises the last number (bug fixes); [minor] or [major] in a commit message raises the others.
+The version now shows at the bottom of Home and Settings. Every push raises the last number (bug fixes); [minor] or [major] at the start or end of a commit's first line raises the others.
 
 **Install**
 1. Uninstall any older MailWail first (builds are signed with a test key for now).

@@ -2,8 +2,10 @@
 """Works out the version for this CI run, as major.minor.patch.
 
   - Every push raises the patch number:            1.0.10 -> 1.0.11
-  - [minor] in a commit message raises the middle: 1.0.11 -> 1.1.0
-  - [major] in a commit message raises the first:  1.1.0  -> 2.0.0
+  - [minor] in a commit's first line raises the middle: 1.0.11 -> 1.1.0
+  - [major] in a commit's first line raises the first:  1.1.0  -> 2.0.0
+    The tag must stand alone, with a space or the line's edge on each side,
+    so a message that only talks about tags ("[minor]/[major]") doesn't count.
   - The Run workflow button can pick the same three (input "bump").
 
 The starting point is the highest vX.Y.Z tag already released. The Android
@@ -28,12 +30,17 @@ def latest(tag_refs):
     return max(found, default=None)
 
 
-def bump_kind(messages, requested=""):
+def has_tag(subjects, tag):
+    pattern = re.compile(r"(?:^|\s)\[" + tag + r"\](?:\s|$)", re.IGNORECASE)
+    return any(pattern.search(s) for s in subjects)
+
+
+def bump_kind(subjects, requested=""):
+    """subjects: the first line of each new commit."""
     requested = (requested or "").strip().lower()
-    text = "\n".join(messages).lower()
-    if requested == "major" or "[major]" in text:
+    if requested == "major" or has_tag(subjects, "major"):
         return "major"
-    if requested == "minor" or "[minor]" in text:
+    if requested == "minor" or has_tag(subjects, "minor"):
         return "minor"
     return "patch"
 
@@ -69,6 +76,11 @@ def self_test():
     assert next_version((1, 0, 11), bump_kind(["New screen [minor]"])) == (1, 1, 0)
     assert next_version((1, 1, 3), bump_kind(["Redesign [MAJOR]", "[minor] too"])) == (2, 0, 0)
     assert next_version((1, 1, 3), bump_kind(["Fix"], "minor")) == (1, 2, 0)
+    assert bump_kind(["Version numbers: patch on every push, [minor]/[major] in a commit message"]) == "patch", \
+        "a message that only talks about the tags is a patch"
+    assert bump_kind(["Explain tags like `[major]` in the README"]) == "patch"
+    assert bump_kind(["[minor] Add a dark theme"]) == "minor"
+    assert bump_kind(["Add a dark theme [minor]"]) == "minor"
     assert next_version(None, "patch") == (1, 0, 0)
     codes = [version_code(v) for v in [(1, 0, 10), (1, 0, 11), (1, 1, 0), (1, 999, 999), (2, 0, 0)]]
     assert codes == sorted(codes) and len(set(codes)) == len(codes), "versionCode always goes up"
@@ -89,11 +101,11 @@ def main():
         base = "v%d.%d.%d" % last
         try:
             git("fetch", "--quiet", "--no-tags", "origin", f"refs/tags/{base}:refs/tags/{base}")
-            messages = [git("log", "--format=%B", f"{base}..HEAD")]
+            messages = git("log", "--format=%s", f"{base}..HEAD").splitlines()
         except subprocess.CalledProcessError:
-            messages = [git("log", "-1", "--format=%B")]
+            messages = git("log", "-1", "--format=%s").splitlines()
     else:
-        messages = [git("log", "-1", "--format=%B")]
+        messages = git("log", "-1", "--format=%s").splitlines()
     kind = bump_kind(messages, os.environ.get("BUMP", ""))
     v = next_version(last, kind)
     print(f"VERSION_NAME={v[0]}.{v[1]}.{v[2]}")
