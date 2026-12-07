@@ -48,4 +48,13 @@ class VolumeButtonsTest {
         buttons.release()
         assertFalse(buttons.isListening)
     }
+
+    @Test fun pressAfterStopDoesNothing() {
+        var presses = 0
+        val buttons = VolumeButtons(context) { presses++ }
+        buttons.release()
+        buttons.handle(1)
+        buttons.release() // twice is safe
+        assertEquals(0, presses)
+    }
 }

@@ -15,6 +15,7 @@ import android.media.session.PlaybackState
  */
 class VolumeButtons(context: Context, private val onPress: () -> Unit) {
     private var pressed = false
+    private var released = false
 
     private val volume = object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 2, 1) {
         override fun onAdjustVolume(direction: Int) = handle(direction)
@@ -37,16 +38,18 @@ class VolumeButtons(context: Context, private val onPress: () -> Unit) {
 
     /** Up (+1) or down (-1) silences the alarm; 0 means "show the volume bar" and is ignored. */
     fun handle(direction: Int) {
-        if (direction == 0 || pressed) return
+        if (direction == 0 || pressed || released) return
         pressed = true
         onPress()
     }
 
-    val isListening: Boolean get() = session.isActive && !pressed
+    val isListening: Boolean get() = !released && !pressed && session.isActive
 
     internal val playbackType: Int get() = session.controller.playbackInfo?.playbackType ?: -1
 
     fun release() {
+        if (released) return
+        released = true
         session.isActive = false
         session.release()
     }
