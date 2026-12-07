@@ -29,8 +29,11 @@ android {
             create("release") {
                 storeFile = file(keystoreFile)
                 storePassword = System.getenv("MAILWAIL_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("MAILWAIL_KEY_ALIAS")
-                keyPassword = System.getenv("MAILWAIL_KEY_PASSWORD")
+                // Only the keystore and its password are needed: the key is called "mailwail"
+                // and shares the keystore's password unless these say otherwise.
+                keyAlias = System.getenv("MAILWAIL_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "mailwail"
+                keyPassword = System.getenv("MAILWAIL_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: System.getenv("MAILWAIL_KEYSTORE_PASSWORD")
             }
         }
     }

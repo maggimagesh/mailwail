@@ -67,7 +67,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "MAILWAIL_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           else
-            echo "No signing secret: the APK will use the debug key."
+            echo "::warning::No MAILWAIL_KEYSTORE_B64 secret: this APK is signed with a throwaway key and will not install over an older MailWail. See SIGNING.md."
           fi
 
       - name: App unit tests (Robolectric)
