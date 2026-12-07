@@ -51,6 +51,7 @@ class AlarmService : Service() {
     private var torchCameraId: String? = null
     private var torchOn = false
     private var soundStartedAt = 0L
+    private var volumeButtons: VolumeButtons? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -99,6 +100,12 @@ class AlarmService : Service() {
 
         val s = Repository.get(this).settings.value
         startSound(s)
+        // A volume button press silences the alarm and it rings again after the snooze time, until Stop.
+        volumeButtons = try {
+            VolumeButtons(this) { handler.post { snooze() } }
+        } catch (_: RuntimeException) {
+            null // the ringing screen still catches volume presses
+        }
         if (s.vibrate) startVibration()
         if (s.torch) startTorch()
         handler.removeCallbacks(autoStop)
@@ -260,6 +267,8 @@ class AlarmService : Service() {
 
     private fun stopEffects(restoreVolume: Boolean) {
         handler.removeCallbacksAndMessages(null)
+        volumeButtons?.release()
+        volumeButtons = null
         releasePlayer()
         vibrator?.cancel()
         vibrator = null

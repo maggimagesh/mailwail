@@ -22,6 +22,10 @@ Out of the box it has one rule, **Booking open**, which rings for a mail such as
 
 Words match from the start of a word and ignore case, accents and punctuation, so `booking` also matches "Bookings" but not "rebooking".
 
+## When it rings
+- **Stop** (in the ringing screen, the notification or Home) ends the alarm.
+- **A volume button**, or **Snooze**, silences it. It rings again after the time you pick in **Settings → Ring again after** (1, 2, 5, 10 or 15 minutes; 5 by default), and keeps coming back until you tap Stop.
+
 ## Run the real mail test
 1. Open **Settings → Real mail test** (or the last step of setup).
 2. Send yourself a mail with the subject shown on screen. It is built from your first rule, for example "Booking open test". Tap the copy button to copy it.

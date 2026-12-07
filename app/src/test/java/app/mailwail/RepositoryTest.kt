@@ -2,6 +2,7 @@ package app.mailwail
 
 import androidx.test.core.app.ApplicationProvider
 import app.mailwail.core.AlarmSound
+import app.mailwail.core.SettingsPolicy
 import app.mailwail.data.Repository
 import app.mailwail.data.TestStage
 import org.junit.Test
@@ -18,7 +19,7 @@ class RepositoryTest {
         repo.updateSettings { it.copy(volume = 500, snoozeMinutes = 99, sound = AlarmSound.ROOSTER) }
         val s = repo.settings.value
         assertTrue(s.volume in 10..100)
-        assertTrue(s.snoozeMinutes in listOf(2, 5, 10))
+        assertTrue(s.snoozeMinutes in SettingsPolicy.SNOOZE_MINUTES)
         assertEquals(AlarmSound.ROOSTER, s.sound)
     }
 
@@ -38,5 +39,14 @@ class RepositoryTest {
         val id = repo.recordAlarm(System.currentTimeMillis(), "Example booking", "Example booking open", "Venue A", false)
         assertTrue(id > 0)
         assertTrue(repo.history.value.any { it.id == id })
+    }
+
+    @Test fun ringAgainTimeIsSavedAndKept() {
+        for (m in SettingsPolicy.SNOOZE_MINUTES) {
+            repo.updateSettings { it.copy(snoozeMinutes = m) }
+            assertEquals(m, repo.settings.value.snoozeMinutes)
+        }
+        repo.updateSettings { it.copy(snoozeMinutes = 3) }
+        assertEquals(SettingsPolicy.DEFAULT_SNOOZE, repo.settings.value.snoozeMinutes)
     }
 }

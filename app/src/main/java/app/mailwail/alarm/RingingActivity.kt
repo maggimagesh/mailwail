@@ -165,7 +165,7 @@ private fun RingingScreen(ringing: Ringing, snoozeMinutes: Int, onStop: () -> Un
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MW.Navy),
         ) { Text("Snooze $snoozeMinutes min", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(8.dp))
-        Text("Volume buttons snooze too", color = MW.Navy, fontSize = 13.sp)
+        Text("A volume button silences it too. It rings again until you tap Stop.", color = MW.Navy, fontSize = 13.sp)
     }
 }
 

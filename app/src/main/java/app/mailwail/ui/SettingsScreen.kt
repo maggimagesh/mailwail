@@ -93,9 +93,16 @@ fun SettingsScreen(repo: Repository, modifier: Modifier, onMailTest: () -> Unit,
             ) { v -> repo.updateSettings { it.copy(ringUntilStopped = v) } }
         }
 
-        SectionTitle("Snooze")
+        SectionTitle("Ring again after")
         MwCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Press a volume button or Snooze to silence the alarm. It rings again after this long, " +
+                    "until you tap Stop.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsPolicy.SNOOZE_MINUTES.forEach { m ->
                     FilterChip(
                         selected = s.snoozeMinutes == m,

@@ -11,7 +11,7 @@ object HistoryPolicy {
 
 /** Keeps every stored setting inside the values the screens offer. */
 object SettingsPolicy {
-    val SNOOZE_MINUTES = listOf(2, 5, 10)
+    val SNOOZE_MINUTES = listOf(1, 2, 5, 10, 15)
     const val DEFAULT_SNOOZE = 5
     const val MIN_VOLUME = 10
     const val MAX_VOLUME = 100

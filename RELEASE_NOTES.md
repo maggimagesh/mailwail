@@ -1,5 +1,7 @@
 MailWail rings a loud alarm when a Gmail alert contains your words, even at midnight, on silent and on the lock screen. It starts with one rule, "Booking open"; set your own words in the Rules tab.
 
+Press a volume button to silence a ringing alarm: it rings again after the time set in Settings → Ring again after (5 minutes by default) until you tap Stop.
+
 **Install**
 1. Uninstall any older MailWail first (builds are signed with a test key for now).
 2. Download `MailWail-*.apk` below on your Android phone and open it. Allow installing from your browser or Files app if asked.
